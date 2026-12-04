@@ -786,10 +786,9 @@ body.driving{overflow:hidden}body.driving .mbox{position:fixed;inset:0;z-index:5
       <label class="tg"><input type="checkbox" id="sVoice" checked> Voice</label>
       <label class="tg"><input type="checkbox" id="sFlash" checked> Flash screen</label>
       <label class="tg"><input type="checkbox" id="sBeep" checked> Beep</label>
-      <span class="sm" style="margin-left:auto">App version 7</span>
+      <span class="sm" style="margin-left:auto">App version 8</span>
     </div>
     <div class="gpsmsg" id="gpsmsg" hidden></div>
-    <div class="pop" id="pop"></div>
   </div>
   <p class="sm">Camera dots are placed from each zone's cross streets and are approximate. Use "Open in Google Maps" for the exact spot.</p>
 </section>
@@ -906,7 +905,7 @@ cd.innerHTML+=[...Array(15)].map((_,i)=>`<option value="${i+1}">Council District
 const pick=(i,fly)=>{sel=i;const d=D[i];
  if(ring)map.removeLayer(ring);ring=L.circleMarker([d.la,d.lo],{pane:'camP',radius:16,className:'ring',interactive:false}).addTo(map);
  if(fly)map.flyTo([d.la,d.lo],Math.max(map.getZoom(),14),{duration:.8});
- pop.innerHTML=`<div class="lim"><div><small>LIMIT</small>${d.mph}</div></div><h3>${esc(d.st)}</h3><div class="sm">${esc(d.a)} → ${esc(d.b)} · District ${d.cd} · ticket at ${d.mph+11}+ mph</div><a href="${gm(d)}" target="_blank" rel="noopener">Open in Google Maps ↗</a>`;
+ if(pop)pop.innerHTML=`<div class="lim"><div><small>LIMIT</small>${d.mph}</div></div><h3>${esc(d.st)}</h3><div class="sm">${esc(d.a)} → ${esc(d.b)} · District ${d.cd} · ticket at ${d.mph+11}+ mph</div><a href="${gm(d)}" target="_blank" rel="noopener">Open in Google Maps ↗</a>`;
  document.getElementById('hdrSign').textContent=d.mph;lim.value=d.mph;calc();
  list.querySelectorAll('.row').forEach(r=>r.classList.toggle('on',+r.dataset.i===i));};
 const renderList=()=>{const t=q.value.trim().toLowerCase(),c=cd.value;
