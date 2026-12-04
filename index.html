@@ -92,6 +92,18 @@ body.driving{overflow:hidden}body.driving .mbox{position:fixed;inset:0;z-index:5
 .maplibregl-ctrl-group button{width:40px;height:40px}.maplibregl-ctrl-attrib{font-size:10px}
 body.driving .maplibregl-ctrl-top-left{top:120px}body.driving .tiltb{top:auto;bottom:100px}
 .awk{position:absolute;left:10px;bottom:96px;z-index:1200;background:var(--card);color:var(--ink);font-size:13px;font-weight:700;padding:6px 10px;border-radius:14px;box-shadow:0 2px 8px #0003}.awk.bad{background:#ffd400;color:#111}.awk[hidden]{display:none}
+.cm{width:0;height:0;position:relative;cursor:pointer}
+.cm i{position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:#e0242f;border:2.5px solid #fff;box-shadow:0 1px 4px #0006}
+#map.zsmall .cm i{left:-5px;top:-5px;width:10px;height:10px;border-width:1.5px}
+#map.zbig .cm i{left:-10px;top:-10px;width:20px;height:20px;border-width:3px}
+.cm span{display:none;position:absolute;left:14px;top:-10px;white-space:nowrap;font-size:12px;font-weight:800;line-height:16px;padding:1px 7px;border-radius:10px;background:#fff;color:#b0101b;border:1.5px solid #e0242f;box-shadow:0 1px 3px #0003;pointer-events:none}
+#map.zlab .cm span{display:block}
+.cm.dim{opacity:.25}.cm.dim span{display:none!important}
+.cm.sel i::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:3px solid #e0242f;animation:pulse 1.6s ease-out infinite}
+.cm.sel{z-index:2}
+.mm{width:0;height:0;position:relative;z-index:3}.mm[hidden]{display:none}
+.mm::before{content:"";position:absolute;left:-22px;top:-22px;width:44px;height:44px;border-radius:50%;background:rgba(29,111,224,.2)}
+.mm::after{content:"";position:absolute;left:-10px;top:-10px;width:20px;height:20px;border-radius:50%;background:#1d6fe0;border:3.5px solid #fff;box-shadow:0 1px 5px #0006}
 .pop{border-top:1px solid var(--line);padding:12px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 14px;align-items:center}
 .pop .lim{grid-row:span 3;width:52px;height:64px;border:3px solid #111;border-radius:5px;background:#fff;color:#111;display:grid;place-items:center;font-weight:800;font-size:24px;line-height:1;text-align:center}
 .pop .lim small{font-size:8px;display:block}
@@ -132,11 +144,11 @@ body.driving .maplibregl-ctrl-top-left{top:120px}body.driving .tiltb{top:auto;bo
       <label class="tg"><input type="checkbox" id="sVoice" checked> Voice</label>
       <label class="tg"><input type="checkbox" id="sFlash" checked> Flash screen</label>
       <label class="tg"><input type="checkbox" id="sBeep" checked> Beep</label>
-      <span class="sm" style="margin-left:auto">App version 12</span>
+      <span class="sm" style="margin-left:auto">App version 13</span>
     </div>
     <div class="gpsmsg" id="gpsmsg" hidden></div>
   </div>
-  <p class="sm">Camera locations come from LADOT's official camera map. Drag with two fingers to tilt; twist to rotate. Use "Open in Google Maps" for the exact spot.</p>
+  <p class="sm">Camera locations come from LADOT's official camera map. Drag with two fingers to tilt; twist to rotate.</p>
 </section>
 
 <style>
@@ -198,20 +210,16 @@ const short=s=>s.replace(/ (Blvd|Ave|St|Dr|Way|Hwy)$/,'');
 const map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[P.all[2],P.all[1]],zoom:P.all[3],pitch:40,bearing:0,maxPitch:75,maxBounds:[[-119.2,33.45],[-117.6,34.65]],attributionControl:{compact:true},cooperativeGestures:false});
 map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'top-left');
 let sel=-1,here=null,flt=D,ready=false,meLL=null,meAcc=20,brg=0;
-const camFC=()=>{const ids=new Set(flt.map(d=>d.i));return{type:'FeatureCollection',features:D.map(d=>({type:'Feature',properties:{i:d.i,lab:short(d.st)+' · '+d.mph,dim:ids.has(d.i)?0:1,sel:d.i===sel?1:0},geometry:{type:'Point',coordinates:[d.lo,d.la]}}))}};
-const meFC=()=>({type:'FeatureCollection',features:meLL?[{type:'Feature',properties:{},geometry:{type:'Point',coordinates:meLL}}]:[]});
-const upd=()=>{if(!ready)return;map.getSource('cams').setData(camFC());map.getSource('me').setData(meFC());};
+const camEls=D.map(d=>{const el=document.createElement('div');el.className='cm';el.innerHTML='<i></i><span>'+esc(short(d.st))+' · '+d.mph+'</span>';
+ el.addEventListener('click',ev=>{ev.stopPropagation();pick(d.i,false);});
+ new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([d.lo,d.la]).addTo(map);return el;});
+const meEl=document.createElement('div');meEl.className='mm';meEl.hidden=true;const meMk=new maplibregl.Marker({element:meEl,anchor:'center'}).setLngLat([P.all[2],P.all[1]]).addTo(map);
+const upd=()=>{const ids=new Set(flt.map(d=>d.i));camEls.forEach((el,i)=>{el.classList.toggle('dim',!ids.has(i));el.classList.toggle('sel',i===sel);});
+ if(meLL){meMk.setLngLat(meLL);meEl.hidden=false;}};
+const zcls=()=>{const z=map.getZoom(),c=document.getElementById('map');c.classList.toggle('zlab',z>=12.5);c.classList.toggle('zbig',z>=14);c.classList.toggle('zsmall',z<11);};
+map.on('zoom',zcls);zcls();upd();
 map.on('load',()=>{ready=true;
- try{if(map.getLayer('building-3d')){map.setPaintProperty('building-3d','fill-extrusion-opacity',.85);map.setLayerZoomRange('building-3d',13,24);}}catch(e){}
- map.addSource('cams',{type:'geojson',data:camFC()});map.addSource('me',{type:'geojson',data:meFC()});
- map.addLayer({id:'cam-ring',type:'circle',source:'cams',filter:['==',['get','sel'],1],paint:{'circle-radius':['interpolate',['linear'],['zoom'],9,9,13,15,16,22],'circle-color':'rgba(224,36,47,0.18)','circle-stroke-color':'#e0242f','circle-stroke-width':3,'circle-pitch-alignment':'map'}});
- map.addLayer({id:'cams',type:'circle',source:'cams',paint:{'circle-radius':['interpolate',['linear'],['zoom'],9,4.5,12,7,15,11],'circle-color':'#e0242f','circle-stroke-color':'#ffffff','circle-stroke-width':2.5,'circle-opacity':['case',['==',['get','dim'],1],.25,1],'circle-stroke-opacity':['case',['==',['get','dim'],1],.3,1]}});
- map.addLayer({id:'cam-lab',type:'symbol',source:'cams',minzoom:12.5,filter:['==',['get','dim'],0],layout:{'text-field':['get','lab'],'text-font':['Noto Sans Bold'],'text-size':13,'text-anchor':'left','text-offset':[1.1,0],'text-optional':true},paint:{'text-color':'#b0101b','text-halo-color':'#ffffff','text-halo-width':2.2}});
- map.addLayer({id:'me-halo',type:'circle',source:'me',paint:{'circle-radius':22,'circle-color':'#1d6fe0','circle-opacity':.18,'circle-pitch-alignment':'map'}});
- map.addLayer({id:'me-dot',type:'circle',source:'me',paint:{'circle-radius':10,'circle-color':'#1d6fe0','circle-stroke-color':'#ffffff','circle-stroke-width':3.5,'circle-pitch-alignment':'map'}});
- map.on('click','cams',ev=>{const f=ev.features&&ev.features[0];if(f)pick(+f.properties.i,false);});
- map.on('mouseenter','cams',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','cams',()=>map.getCanvas().style.cursor='');
-});
+ try{if(map.getLayer('building-3d')){map.setPaintProperty('building-3d','fill-extrusion-opacity',.85);}}catch(e){}});
 map.on('error',ev=>{if(!ready&&ev&&ev.error&&/style|fetch|Failed/i.test(String(ev.error.message||''))){const m=document.getElementById('map');if(!m.querySelector('.mapfail'))m.insertAdjacentHTML('beforeend','<p class="sm mapfail" style="position:absolute;bottom:8px;left:8px;z-index:5;background:var(--card);padding:6px 10px;border-radius:8px">Map is loading slowly. Check your internet connection.</p>');}});
 const tilt=document.createElement('button');tilt.className='tiltb';tilt.textContent='2D';tilt.setAttribute('aria-label','Switch 2D or 3D view');
 tilt.onclick=()=>{const flat=map.getPitch()<10;map.easeTo({pitch:flat?60:0,bearing:flat?map.getBearing():0,duration:700});};
