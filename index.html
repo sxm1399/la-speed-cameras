@@ -769,6 +769,7 @@ body.driving{overflow:hidden}body.driving .mbox{position:fixed;inset:0;z-index:5
       <label class="tg">Warn me <select id="sDist"><option value=".25">¼ mi</option><option value=".5" selected>½ mi</option><option value="1">1 mi</option></select> before a camera</label>
       <label class="tg"><input type="checkbox" id="sVoice" checked> Voice</label>
       <label class="tg"><input type="checkbox" id="sBeep" checked> Beep</label>
+      <span class="sm" style="margin-left:auto">App version 5</span>
     </div>
     <div class="gpsmsg" id="gpsmsg" hidden></div>
     <div class="pop" id="pop"></div>
@@ -951,7 +952,8 @@ const startDrive=()=>{gmsg.hidden=true;
  prev.clear();alerted.clear();last=null;follow=true;gotFix=false;firstFix=true;
  try{watch=navigator.geolocation.watchPosition(p=>{gotFix=true;onPos(p);},onErr,{enableHighAccuracy:true,maximumAge:2000,timeout:30000});}catch(e){showMsg('<b>Location is blocked here.</b> '+linkMsg());return;}
  navigator.geolocation.getCurrentPosition(p=>{if(!gotFix){gotFix=true;onPos(p);}},()=>{},{enableHighAccuracy:false,maximumAge:60000,timeout:15000});
- document.body.classList.add('driving');hud.hidden=false;status('Finding your location… tap <b>Allow</b> if asked.');dbtn.textContent='■ Stop';dbtn.classList.add('stop');
+ document.body.classList.add('driving');hud.hidden=false;status('Finding your location… tap <b>Allow</b> if asked.');
+ setTimeout(()=>{if(watch!=null&&!gotFix){status('No GPS yet. Tap <b>Stop</b>, then check location is allowed (see below the map).');showMsg('<b>GPS isn\'t responding.</b><br>'+fixTip());}},12000);dbtn.textContent='■ Stop';dbtn.classList.add('stop');
  requestAnimationFrame(()=>{map.invalidateSize({pan:false});if(me)map.setView(me.getLatLng(),Math.max(map.getZoom(),15),{animate:false});});
  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume&&ac.resume().catch(()=>{});}catch(e){}
  try{window.speechSynthesis&&speechSynthesis.speak(new SpeechSynthesisUtterance(''));}catch(e){}
