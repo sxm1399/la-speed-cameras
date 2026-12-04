@@ -738,7 +738,7 @@ button,select,input{font:inherit;color:inherit}
 .tg input{width:20px;height:20px;accent-color:#1d6fe0}
 .gpsmsg{padding:12px 16px;border-top:1px solid var(--line);background:color-mix(in srgb,#1d6fe0 10%,var(--card));font-size:15px}
 .gpsmsg a{color:#1d6fe0;font-weight:800;word-break:break-all}
-body.driving #map{height:calc(100svh - 150px)}
+body.driving{overflow:hidden}body.driving .mbox{position:fixed;inset:0;z-index:5000;background:var(--sea)}body.driving #map{height:100vh;height:100dvh}body.driving .hud{top:max(10px,env(safe-area-inset-top))}body.driving .warn{top:calc(max(10px,env(safe-area-inset-top)) + 102px)}body.driving .dbar{bottom:max(26px,calc(env(safe-area-inset-bottom) + 14px))}
 .pop{border-top:1px solid var(--line);padding:12px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 14px;align-items:center}
 .pop .lim{grid-row:span 3;width:52px;height:64px;border:3px solid #111;border-radius:5px;background:#fff;color:#111;display:grid;place-items:center;font-weight:800;font-size:24px;line-height:1;text-align:center}
 .pop .lim small{font-size:8px;display:block}
@@ -923,8 +923,9 @@ const onPos=p=>{const c=p.coords,ll=[c.latitude,c.longitude],now=p.timestamp||Da
  if(mph==null&&last){const dt=(now-last.t)/3.6e6;if(dt>=1/3600)mph=mi(last.ll[0],last.ll[1],ll[0],ll[1])/dt;else mph=last.mph;}
  if(mph!=null&&(mph>130||mph<0))mph=last?last.mph:null;
  last={ll,t:now,mph};
- if(!me){acc=L.circle(ll,{radius:c.accuracy,pane:'camP',className:'meacc',interactive:false}).addTo(map);me=L.circleMarker(ll,{radius:9,pane:'camP',className:'me',interactive:false}).addTo(map);map.setView(ll,15);}
- else{me.setLatLng(ll);acc.setLatLng(ll).setRadius(c.accuracy);if(follow)map.panTo(ll,{animate:true,duration:.5});}
+ if(!me){acc=L.circle(ll,{radius:c.accuracy,pane:'camP',className:'meacc',interactive:false}).addTo(map);me=L.circleMarker(ll,{radius:9,pane:'camP',className:'me',interactive:false}).addTo(map);}
+ else{me.setLatLng(ll);acc.setLatLng(ll).setRadius(c.accuracy);}
+ if(follow){map.invalidateSize({pan:false});map.setView(ll,firstFix?Math.max(map.getZoom(),15):map.getZoom(),{animate:!firstFix,duration:.5});}firstFix=false;
  const R=+sDist.value;let best=null,bd=1e9;
  D.forEach(d=>{const dist=mi(ll[0],ll[1],d.la,d.lo),pv=prev.get(d.i);prev.set(d.i,dist);
   const appr=pv==null||dist<pv-.003;
@@ -940,18 +941,18 @@ const onPos=p=>{const c=p.coords,ll=[c.latitude,c.longitude],now=p.timestamp||Da
 const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),inApp=/FBAN|FBAV|Instagram|Line\/|GSA\/|Claude|wv\)/.test(ua)||window.self!==window.top;
 const fixTip=()=>ios?'On iPhone: <b>Settings → Privacy &amp; Security → Location Services</b> → turn it on, then tap <b>Safari Websites</b> → <b>While Using the App</b>. Then in Safari tap <b>aA</b> → <b>Website Settings</b> → <b>Location: Allow</b>, and reload this page.':'In Chrome: tap the icon left of the address → <b>Permissions → Location → Allow</b>. Also check your phone\'s Location is on. Then reload this page.';
 const status=t=>{$('hNext').innerHTML='<span class="sm">'+t+'</span>';};
-let gotFix=false;
+let gotFix=false,firstFix=true;new ResizeObserver(()=>{map.invalidateSize({pan:false});if(watch!=null&&follow&&me)map.setView(me.getLatLng(),map.getZoom(),{animate:false});}).observe($('map'));
 const onErr=e=>{if(e.code===1){stopDrive();showMsg('<b>Location permission is off.</b><br>'+fixTip());}
  else if(!gotFix)status(e.code===3?'Still looking for GPS… go outside or near a window.':'GPS not available yet… still trying.');};
 const stopDrive=()=>{if(watch!=null)navigator.geolocation.clearWatch(watch);watch=null;document.body.classList.remove('driving');hud.hidden=true;warn.hidden=true;rc.hidden=true;dbtn.textContent='▶ Start driving';dbtn.classList.remove('stop');try{wl&&wl.release()}catch(e){}wl=null;setTimeout(()=>map.invalidateSize(),50);};
 const startDrive=()=>{gmsg.hidden=true;
  if(!window.isSecureContext||!navigator.geolocation){showMsg('<b>GPS can\'t run here.</b> '+linkMsg());return;}
  if(inApp)showMsg('If nothing happens, open this page in <b>Safari</b> or <b>Chrome</b> (not inside another app): '+(SITE?`<a href="${SITE}" target="_blank" rel="noopener">${SITE}</a>`:''));
- prev.clear();alerted.clear();last=null;follow=true;gotFix=false;
+ prev.clear();alerted.clear();last=null;follow=true;gotFix=false;firstFix=true;
  try{watch=navigator.geolocation.watchPosition(p=>{gotFix=true;onPos(p);},onErr,{enableHighAccuracy:true,maximumAge:2000,timeout:30000});}catch(e){showMsg('<b>Location is blocked here.</b> '+linkMsg());return;}
  navigator.geolocation.getCurrentPosition(p=>{if(!gotFix){gotFix=true;onPos(p);}},()=>{},{enableHighAccuracy:false,maximumAge:60000,timeout:15000});
  document.body.classList.add('driving');hud.hidden=false;status('Finding your location… tap <b>Allow</b> if asked.');dbtn.textContent='■ Stop';dbtn.classList.add('stop');
- setTimeout(()=>{map.invalidateSize();$('map').scrollIntoView({behavior:'smooth',block:'start'});},60);
+ requestAnimationFrame(()=>{map.invalidateSize({pan:false});if(me)map.setView(me.getLatLng(),Math.max(map.getZoom(),15),{animate:false});});
  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume&&ac.resume().catch(()=>{});}catch(e){}
  try{window.speechSynthesis&&speechSynthesis.speak(new SpeechSynthesisUtterance(''));}catch(e){}
  try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(x=>wl=x).catch(()=>{});}catch(e){}};
