@@ -916,7 +916,7 @@ const beep=(n=2,f=880)=>{if(!sBeep.checked||!ac)return;for(let k=0;k<n;k++){cons
 const say=t=>{if(!sVoice.checked||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.05;speechSynthesis.speak(u);}catch(e){}};
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 const fmt=d=>d<.1?Math.round(d*5280/10)*10+' ft':d.toFixed(d<1?2:1)+' mi';
-const showMsg=h=>{gmsg.innerHTML=h;gmsg.hidden=false;};
+const showMsg=h=>{gmsg.innerHTML=h;gmsg.hidden=false;setTimeout(()=>gmsg.scrollIntoView({behavior:'smooth',block:'center'}),120);};
 const linkMsg=()=>SITE?`Open the driving version in Safari or Chrome to use GPS:<br><a href="${SITE}" target="_blank" rel="noopener">${SITE}</a>`:'Open this app in your phone\'s browser to use GPS.';
 const onPos=p=>{const c=p.coords,ll=[c.latitude,c.longitude],now=p.timestamp||Date.now();gmsg.hidden=true;
  let mph=c.speed!=null&&c.speed>=0?c.speed*2.23694:null;
@@ -930,27 +930,35 @@ const onPos=p=>{const c=p.coords,ll=[c.latitude,c.longitude],now=p.timestamp||Da
   const appr=pv==null||dist<pv-.003;
   if(dist<=R&&appr&&!alerted.has(d.i)){alerted.add(d.i);beep(3);buzz([250,120,250]);say(`Speed camera ahead. ${d.st}. Limit ${d.mph}.`);pick(d.i,false);}
   if(dist>R*2+.3)alerted.delete(d.i);
-  if(dist<bd&&(appr||dist<.25)){bd=dist;best=d;}});
+  if(dist<bd){bd=dist;best=d;}});
  const near=best&&bd<=R;
  $('hMph').textContent=mph==null?'--':Math.round(mph);
  const over=near&&mph!=null&&mph>best.mph;$('hSpd').classList.toggle('over',!!over);
  $('hNext').innerHTML=best?`<div class="ls"><div><small>LIMIT</small>${best.mph}</div></div><div><span class="sm">${near?'Camera ahead':'Next camera'}</span><br><b>${esc(best.st)}</b></div><div class="dd">${fmt(bd)}</div>`:'<span class="sm">No cameras nearby</span>';
  const tick=near&&bd<.3&&mph!=null&&mph>=best.mph+11;
  if(tick){warn.hidden=false;warn.textContent=`SLOW DOWN · ${Math.round(mph)} in a ${best.mph}`;if(Date.now()-lastWarn>6000){lastWarn=Date.now();beep(2,1200);buzz([400]);say('Slow down');}}else warn.hidden=true;};
-const onErr=e=>{if(e.code===1||e.code===2&&!watch){stopDrive();showMsg((e.code===1?'<b>Location is blocked here.</b> ':'<b>Can\'t get GPS.</b> ')+linkMsg());}};
+const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),inApp=/FBAN|FBAV|Instagram|Line\/|GSA\/|Claude|wv\)/.test(ua)||window.self!==window.top;
+const fixTip=()=>ios?'On iPhone: <b>Settings → Privacy &amp; Security → Location Services</b> → turn it on, then tap <b>Safari Websites</b> → <b>While Using the App</b>. Then in Safari tap <b>aA</b> → <b>Website Settings</b> → <b>Location: Allow</b>, and reload this page.':'In Chrome: tap the icon left of the address → <b>Permissions → Location → Allow</b>. Also check your phone\'s Location is on. Then reload this page.';
+const status=t=>{$('hNext').innerHTML='<span class="sm">'+t+'</span>';};
+let gotFix=false;
+const onErr=e=>{if(e.code===1){stopDrive();showMsg('<b>Location permission is off.</b><br>'+fixTip());}
+ else if(!gotFix)status(e.code===3?'Still looking for GPS… go outside or near a window.':'GPS not available yet… still trying.');};
 const stopDrive=()=>{if(watch!=null)navigator.geolocation.clearWatch(watch);watch=null;document.body.classList.remove('driving');hud.hidden=true;warn.hidden=true;rc.hidden=true;dbtn.textContent='▶ Start driving';dbtn.classList.remove('stop');try{wl&&wl.release()}catch(e){}wl=null;setTimeout(()=>map.invalidateSize(),50);};
-const startDrive=async()=>{if(!navigator.geolocation){showMsg(linkMsg());return;}
- try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();await ac.resume();}catch(e){}
- try{speechSynthesis.speak(new SpeechSynthesisUtterance(''));}catch(e){}
- try{wl=await navigator.wakeLock.request('screen');}catch(e){}
- prev.clear();alerted.clear();last=null;follow=true;
- document.body.classList.add('driving');hud.hidden=false;dbtn.textContent='■ Stop';dbtn.classList.add('stop');
+const startDrive=()=>{gmsg.hidden=true;
+ if(!window.isSecureContext||!navigator.geolocation){showMsg('<b>GPS can\'t run here.</b> '+linkMsg());return;}
+ if(inApp)showMsg('If nothing happens, open this page in <b>Safari</b> or <b>Chrome</b> (not inside another app): '+(SITE?`<a href="${SITE}" target="_blank" rel="noopener">${SITE}</a>`:''));
+ prev.clear();alerted.clear();last=null;follow=true;gotFix=false;
+ try{watch=navigator.geolocation.watchPosition(p=>{gotFix=true;onPos(p);},onErr,{enableHighAccuracy:true,maximumAge:2000,timeout:30000});}catch(e){showMsg('<b>Location is blocked here.</b> '+linkMsg());return;}
+ navigator.geolocation.getCurrentPosition(p=>{if(!gotFix){gotFix=true;onPos(p);}},()=>{},{enableHighAccuracy:false,maximumAge:60000,timeout:15000});
+ document.body.classList.add('driving');hud.hidden=false;status('Finding your location… tap <b>Allow</b> if asked.');dbtn.textContent='■ Stop';dbtn.classList.add('stop');
  setTimeout(()=>{map.invalidateSize();$('map').scrollIntoView({behavior:'smooth',block:'start'});},60);
- try{watch=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:1000,timeout:20000});}catch(e){stopDrive();showMsg('<b>Location is blocked here.</b> '+linkMsg());}};
+ try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume&&ac.resume().catch(()=>{});}catch(e){}
+ try{window.speechSynthesis&&speechSynthesis.speak(new SpeechSynthesisUtterance(''));}catch(e){}
+ try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(x=>wl=x).catch(()=>{});}catch(e){}};
 dbtn.addEventListener('click',()=>watch!=null?stopDrive():startDrive());
 map.on('dragstart',()=>{if(watch!=null){follow=false;rc.hidden=false;}});
 rc.addEventListener('click',()=>{follow=true;rc.hidden=true;if(me)map.setView(me.getLatLng(),Math.max(map.getZoom(),15));});
-document.addEventListener('visibilitychange',async()=>{if(watch!=null&&document.visibilityState==='visible'){try{wl=await navigator.wakeLock.request('screen')}catch(e){}}});
+document.addEventListener('visibilitychange',()=>{if(watch!=null&&document.visibilityState==='visible'){try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(x=>wl=x).catch(()=>{})}catch(e){}}});
 renderList();pick(sel,false);
 }
 </script>
