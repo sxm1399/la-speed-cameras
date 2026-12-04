@@ -161,7 +161,7 @@ body.driving .nstack{top:calc(max(10px,env(safe-area-inset-top)) + 102px)}
     </div>
     <div class="dset" id="dset">
       <label class="tg">Warn me <select id="sDist"><option value=".25">¼ mi</option><option value=".5" selected>½ mi</option><option value="1">1 mi</option></select> before a camera</label>
-      <span class="sm" style="margin-left:auto">App version 18</span>
+      <span class="sm" style="margin-left:auto">App version 19</span>
     </div>
     <div class="gpsmsg" id="gpsmsg" hidden></div>
   </div>
@@ -321,7 +321,8 @@ const onPos=p=>{lastFixT=Date.now();const c=p.coords,ll=[c.latitude,c.longitude]
  $('hNext').innerHTML=best?`<div class="ls"><div><small>LIMIT</small>${best.mph}</div></div><div><span class="sm">${near?'Camera ahead':'Next camera'}</span><br><b>${esc(best.st)}</b></div><div class="dd">${fmt(bd)}</div>`:'<span class="sm">No cameras nearby</span>';
  const zc=near&&(bA||bd<.15)?best:null;
  NT.forEach((el,k)=>{if(k.startsWith('cam')&&(!zc||k!=='cam'+zc.i))unnote(k);});
- if(zc)note('cam'+zc.i,'cam','Speed camera ahead · '+fmt(bd),`${zc.st} · limit ${zc.mph} mph${zc.mine?'':' · '+zc.dir}`);
+ const hw=(mph!=null&&mph>4)?['northbound','eastbound','southbound','westbound'][Math.round((((brg%360)+360)%360)/90)%4]:null;
+ if(zc)note('cam'+zc.i,'cam','Speed camera ahead · '+fmt(bd),`${zc.st} · limit ${zc.mph} mph`+(hw?` · you're heading ${hw}`:'')+(zc.mine?'':` · cameras: ${zc.dir.toLowerCase()}`));
  const tick=near&&bd<.3&&mph!=null&&mph>=best.mph+11;
  if(tick)note('slow','slow','Slow down',`You're at ${Math.round(mph)} mph in a ${best.mph} zone`);else unnote('slow');};
 const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),inApp=/FBAN|FBAV|Instagram|Line\/|GSA\/|Claude|wv\)/.test(ua)||window.self!==window.top;
