@@ -739,6 +739,16 @@ button,select,input{font:inherit;color:inherit}
 .gpsmsg{padding:12px 16px;border-top:1px solid var(--line);background:color-mix(in srgb,#1d6fe0 10%,var(--card));font-size:15px}
 .gpsmsg a{color:#1d6fe0;font-weight:800;word-break:break-all}
 body.driving{overflow:hidden}body.driving .mbox{position:fixed;inset:0;z-index:5000;background:var(--sea)}body.driving #map{height:100vh;height:100dvh}body.driving .hud{top:max(10px,env(safe-area-inset-top))}body.driving .warn{top:calc(max(10px,env(safe-area-inset-top)) + 102px)}body.driving .dbar{bottom:max(26px,calc(env(safe-area-inset-bottom) + 14px))}
+.cam-al{position:fixed;inset:0;z-index:6000;display:grid;place-items:center;text-align:center;padding:max(20px,env(safe-area-inset-top)) 20px 20px;background:#c8101c;color:#fff}
+.cam-al.b{background:#fff;color:#c8101c}.cam-al.fast{background:#7a0008}.cam-al.fast.b{background:#ff1f2d;color:#fff}
+.cam-al[hidden],.edge[hidden]{display:none}
+.ca-t{font-size:clamp(30px,9vw,52px);font-weight:800;line-height:1.02}
+.ca-sign{width:150px;height:186px;background:#fff;color:#111;border:6px solid #111;border-radius:12px;margin:18px auto;display:grid;place-content:center;line-height:1}
+.ca-sign small{font-size:18px;font-weight:800}.ca-sign b{font-size:86px;font-weight:800}
+.ca-st{font-size:26px;font-weight:800;line-height:1.2}.ca-d{font-size:46px;font-weight:800;line-height:1.1}.ca-s{font-size:24px;font-weight:800;margin-top:8px}
+#caOk{margin-top:22px;min-height:60px;padding:0 48px;border-radius:30px;border:4px solid currentColor;background:transparent;color:inherit;font-size:22px;font-weight:800;cursor:pointer}
+.edge{position:fixed;inset:0;z-index:5900;pointer-events:none;border:22px solid #e0242f;box-shadow:inset 0 0 60px #e0242fcc}
+.edge.b{border-color:#111;box-shadow:inset 0 0 60px #111c}
 .pop{border-top:1px solid var(--line);padding:12px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 14px;align-items:center}
 .pop .lim{grid-row:span 3;width:52px;height:64px;border:3px solid #111;border-radius:5px;background:#fff;color:#111;display:grid;place-items:center;font-weight:800;font-size:24px;line-height:1;text-align:center}
 .pop .lim small{font-size:8px;display:block}
@@ -760,6 +770,12 @@ body.driving{overflow:hidden}body.driving .mbox{position:fixed;inset:0;z-index:5
       <div class="nxt" id="hNext"><span class="sm">Waiting for GPS…</span></div>
     </div>
     <div class="warn" id="warn" hidden></div>
+    <div class="edge" id="edge" hidden></div>
+    <div class="cam-al" id="camAl" hidden role="alert"><div>
+      <div class="ca-t">SPEED CAMERA<br>AHEAD</div>
+      <div class="ca-sign"><small>SPEED<br>LIMIT</small><b id="caLim">40</b></div>
+      <div class="ca-st" id="caSt"></div><div class="ca-d" id="caD"></div><div class="ca-s" id="caS"></div>
+      <button id="caOk">OK</button></div></div>
     <div class="dbar">
       <button id="recenter" class="rc" hidden aria-label="Re-center on my location">◎</button>
       <button id="drive" class="go">▶ Start driving</button>
@@ -768,8 +784,9 @@ body.driving{overflow:hidden}body.driving .mbox{position:fixed;inset:0;z-index:5
     <div class="dset" id="dset">
       <label class="tg">Warn me <select id="sDist"><option value=".25">¼ mi</option><option value=".5" selected>½ mi</option><option value="1">1 mi</option></select> before a camera</label>
       <label class="tg"><input type="checkbox" id="sVoice" checked> Voice</label>
+      <label class="tg"><input type="checkbox" id="sFlash" checked> Flash screen</label>
       <label class="tg"><input type="checkbox" id="sBeep" checked> Beep</label>
-      <span class="sm" style="margin-left:auto">App version 6</span>
+      <span class="sm" style="margin-left:auto">App version 7</span>
     </div>
     <div class="gpsmsg" id="gpsmsg" hidden></div>
     <div class="pop" id="pop"></div>
@@ -907,10 +924,12 @@ const calc=()=>{const Lm=+lim.value,sp=+spd.value,ov=sp-Lm;document.getElementBy
 lim.addEventListener('change',calc);spd.addEventListener('input',calc);
 const SITE='https://sxm1399.github.io/la-speed-cameras/';
 const $=id=>document.getElementById(id);
+const camAl=$('camAl'),edge=$('edge'),sFlash=$('sFlash');let alCam=null,alDis=false,flT=null;
+const flash=on=>{if(on&&!flT)flT=setInterval(()=>{camAl.classList.toggle('b');edge.classList.toggle('b');},450);if(!on&&flT){clearInterval(flT);flT=null;camAl.classList.remove('b');edge.classList.remove('b');}};
 const hud=$('hud'),warn=$('warn'),dbtn=$('drive'),rc=$('recenter'),gmsg=$('gpsmsg'),sDist=$('sDist'),sVoice=$('sVoice'),sBeep=$('sBeep');
-try{const o=JSON.parse(localStorage.getItem('drv')||'{}');if(o.d)sDist.value=o.d;if(o.v===false)sVoice.checked=false;if(o.b===false)sBeep.checked=false;}catch(e){}
-const saveS=()=>{try{localStorage.setItem('drv',JSON.stringify({d:sDist.value,v:sVoice.checked,b:sBeep.checked}))}catch(e){}};
-[sDist,sVoice,sBeep].forEach(x=>x.addEventListener('change',saveS));
+try{const o=JSON.parse(localStorage.getItem('drv')||'{}');if(o.d)sDist.value=o.d;if(o.v===false)sVoice.checked=false;if(o.b===false)sBeep.checked=false;if(o.f===false)$('sFlash').checked=false;}catch(e){}
+const saveS=()=>{try{localStorage.setItem('drv',JSON.stringify({d:sDist.value,v:sVoice.checked,b:sBeep.checked,f:sFlash.checked}))}catch(e){}};
+[sDist,sVoice,sBeep,sFlash].forEach(x=>x.addEventListener('change',saveS));
 const mi=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 7917.6*Math.asin(Math.sqrt(x));};
 let watch=null,me=null,acc=null,follow=true,last=null,ac=null,wl=null,lastWarn=0;const prev=new Map(),alerted=new Set();
 const beep=(n=2,f=880)=>{if(!sBeep.checked||!ac)return;for(let k=0;k<n;k++){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+k*.22;o.frequency.value=f;o.type='square';g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.25,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.2);}};
@@ -927,16 +946,22 @@ const onPos=p=>{const c=p.coords,ll=[c.latitude,c.longitude],now=p.timestamp||Da
  if(!me){acc=L.circle(ll,{radius:c.accuracy,pane:'camP',className:'meacc',interactive:false}).addTo(map);me=L.circleMarker(ll,{radius:9,pane:'camP',className:'me',interactive:false}).addTo(map);}
  else{me.setLatLng(ll);acc.setLatLng(ll).setRadius(c.accuracy);}
  if(follow){map.invalidateSize({pan:false});map.setView(ll,firstFix?Math.max(map.getZoom(),15):map.getZoom(),{animate:!firstFix,duration:.5});}firstFix=false;
- const R=+sDist.value;let best=null,bd=1e9;
+ const R=+sDist.value;let best=null,bd=1e9,bA=false;
  D.forEach(d=>{const dist=mi(ll[0],ll[1],d.la,d.lo),pv=prev.get(d.i);prev.set(d.i,dist);
   const appr=pv==null||dist<pv-.003;
   if(dist<=R&&appr&&!alerted.has(d.i)){alerted.add(d.i);beep(3);buzz([250,120,250]);say(`Speed camera ahead. ${d.st}. Limit ${d.mph}.`);pick(d.i,false);}
   if(dist>R*2+.3)alerted.delete(d.i);
-  if(dist<bd){bd=dist;best=d;}});
+  if(dist<bd){bd=dist;best=d;bA=appr;}});
  const near=best&&bd<=R;
  $('hMph').textContent=mph==null?'--':Math.round(mph);
  const over=near&&mph!=null&&mph>best.mph;$('hSpd').classList.toggle('over',!!over);
  $('hNext').innerHTML=best?`<div class="ls"><div><small>LIMIT</small>${best.mph}</div></div><div><span class="sm">${near?'Camera ahead':'Next camera'}</span><br><b>${esc(best.st)}</b></div><div class="dd">${fmt(bd)}</div>`:'<span class="sm">No cameras nearby</span>';
+ const zc=near&&(bA||bd<.15)?best:null;
+ if(zc&&sFlash.checked){if(alCam!==zc.i){alCam=zc.i;alDis=false;buzz([600,200,600,200,600]);}
+  const sp=mph!=null&&mph>zc.mph;$('caLim').textContent=zc.mph;$('caSt').textContent=zc.st;$('caD').textContent=fmt(bd);
+  $('caS').textContent=sp?`SLOW DOWN · you're at ${Math.round(mph)}`:`Your speed: ${mph==null?'--':Math.round(mph)} mph`;
+  camAl.classList.toggle('fast',sp);camAl.hidden=alDis;edge.hidden=false;flash(true);}
+ else{alCam=null;camAl.hidden=true;edge.hidden=true;flash(false);}
  const tick=near&&bd<.3&&mph!=null&&mph>=best.mph+11;
  if(tick){warn.hidden=false;warn.textContent=`SLOW DOWN · ${Math.round(mph)} in a ${best.mph}`;if(Date.now()-lastWarn>6000){lastWarn=Date.now();beep(2,1200);buzz([400]);say('Slow down');}}else warn.hidden=true;};
 const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),inApp=/FBAN|FBAV|Instagram|Line\/|GSA\/|Claude|wv\)/.test(ua)||window.self!==window.top;
@@ -945,7 +970,7 @@ const status=t=>{$('hNext').innerHTML='<span class="sm">'+t+'</span>';};
 let gotFix=false,firstFix=true;new ResizeObserver(()=>{map.invalidateSize({pan:false});if(watch!=null&&follow&&me)map.setView(me.getLatLng(),map.getZoom(),{animate:false});}).observe($('map'));
 const onErr=e=>{if(e.code===1){stopDrive();showMsg('<b>Location permission is off.</b><br>'+fixTip());}
  else if(!gotFix)status(e.code===3?'Still looking for GPS… go outside or near a window.':'GPS not available yet… still trying.');};
-const stopDrive=()=>{if(watch!=null)navigator.geolocation.clearWatch(watch);watch=null;document.body.classList.remove('driving');hud.hidden=true;warn.hidden=true;rc.hidden=true;dbtn.textContent='▶ Start driving';dbtn.classList.remove('stop');try{wl&&wl.release()}catch(e){}wl=null;setTimeout(()=>map.invalidateSize(),50);};
+const stopDrive=()=>{alCam=null;camAl.hidden=true;edge.hidden=true;flash(false);if(watch!=null)navigator.geolocation.clearWatch(watch);watch=null;document.body.classList.remove('driving');hud.hidden=true;warn.hidden=true;rc.hidden=true;dbtn.textContent='▶ Start driving';dbtn.classList.remove('stop');try{wl&&wl.release()}catch(e){}wl=null;setTimeout(()=>map.invalidateSize(),50);};
 const startDrive=()=>{gmsg.hidden=true;
  if(!window.isSecureContext||!navigator.geolocation){showMsg('<b>GPS can\'t run here.</b> '+linkMsg());return;}
  if(inApp)showMsg('If nothing happens, open this page in <b>Safari</b> or <b>Chrome</b> (not inside another app): '+(SITE?`<a href="${SITE}" target="_blank" rel="noopener">${SITE}</a>`:''));
@@ -958,6 +983,7 @@ const startDrive=()=>{gmsg.hidden=true;
  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume&&ac.resume().catch(()=>{});}catch(e){}
  try{window.speechSynthesis&&speechSynthesis.speak(new SpeechSynthesisUtterance(''));}catch(e){}
  try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(x=>wl=x).catch(()=>{});}catch(e){}};
+$('caOk').addEventListener('click',()=>{alDis=true;camAl.hidden=true;});
 dbtn.addEventListener('click',()=>watch!=null?stopDrive():startDrive());
 map.on('dragstart',()=>{if(watch!=null){follow=false;rc.hidden=false;}});
 rc.addEventListener('click',()=>{follow=true;rc.hidden=true;if(me)map.setView(me.getLatLng(),Math.max(map.getZoom(),15));});
