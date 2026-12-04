@@ -132,7 +132,7 @@ body.driving .nstack{top:calc(max(10px,env(safe-area-inset-top)) + 102px)}
   <div class="top">
     <div class="sign" aria-hidden="true"><div><small>SPEED<br>LIMIT</small><b id="hdrSign">--</b></div></div>
     <div><h1>LA speed cameras</h1>
-    <p class="sm" style="margin:4px 0 0"><b id="cnt">125</b> camera zones citywide. Tap <b>Start driving</b> for GPS alerts.</p></div>
+    <p class="sm" style="margin:4px 0 0"><b id="cnt">125</b> camera locations · <b>2 cameras at each</b>, one for each direction (about 250 in all). Tap <b>Start driving</b> for GPS alerts.</p></div>
   </div>
   <div class="presets" id="presets"></div>
   <p class="sm" id="locmsg" hidden style="margin:0 0 8px;font-size:15px;color:var(--ink)"></p>
@@ -161,7 +161,7 @@ body.driving .nstack{top:calc(max(10px,env(safe-area-inset-top)) + 102px)}
     </div>
     <div class="dset" id="dset">
       <label class="tg">Warn me <select id="sDist"><option value=".25">¼ mi</option><option value=".5" selected>½ mi</option><option value="1">1 mi</option></select> before a camera</label>
-      <span class="sm" style="margin-left:auto">App version 16</span>
+      <span class="sm" style="margin-left:auto">App version 17</span>
     </div>
     <div class="gpsmsg" id="gpsmsg" hidden></div>
   </div>
@@ -181,6 +181,7 @@ body.driving .nstack{top:calc(max(10px,env(safe-area-inset-top)) + 102px)}
 </style>
 <section class="band">
   <h2>All locations</h2>
+  <p class="sm" style="font-size:15px;margin:-6px 0 12px">📷📷 Every location has <b>2 cameras</b>: one for each direction of traffic, so you get a ticket going either way.</p>
   <div class="tools">
     <input id="q" type="search" placeholder="Search a street, e.g. Victory" aria-label="Search streets">
     <select id="cd" aria-label="Council district"><option value="">All districts</option></select>
@@ -230,7 +231,7 @@ const short=s=>s.replace(/ (Blvd|Ave|St|Dr|Way|Hwy)$/,'');
 const map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[P.all[2],P.all[1]],zoom:P.all[3],pitch:40,bearing:0,maxPitch:75,maxBounds:[[-119.2,33.45],[-117.6,34.65]],attributionControl:{compact:true},cooperativeGestures:false});
 map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'top-left');
 let sel=-1,here=null,flt=D,ready=false,meLL=null,meAcc=20,brg=0;
-const mkCam=d=>{const el=document.createElement('div');el.className='cm'+(d.mine?' mine':'');el.innerHTML='<i><small>LIMIT</small>'+d.mph+'</i><span>📷 '+esc(short(d.st))+'</span>';el.title=d.st+' · '+d.a+' to '+d.b+' · limit '+d.mph;
+const mkCam=d=>{const el=document.createElement('div');el.className='cm'+(d.mine?' mine':'');el.innerHTML='<i><small>LIMIT</small>'+d.mph+'</i><span>📷 '+esc(short(d.st))+'</span>';el.title=d.st+' · '+d.a+' to '+d.b+' · limit '+d.mph+(d.mine?'':' · 2 cameras, both directions');
  el.addEventListener('click',ev=>{ev.stopPropagation();pick(d.i,false);});
  new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([d.lo,d.la]).addTo(map);return el;};
 const camEls=D.map(mkCam);
@@ -263,7 +264,7 @@ const renderList=()=>{const t=q.value.trim().toLowerCase(),c=cd.value;
  upd();
  document.getElementById('cnt').textContent=flt.length;
  const show=here?flt.map(d=>[d,mi(here[0],here[1],d.la,d.lo)]).sort((a,b)=>a[1]-b[1]):flt.map(d=>[d,null]);
- list.innerHTML=show.length?show.map(([d,dd])=>`<button class="row${d.i===sel?' on':''}" data-i="${d.i}"><span class="m">${d.mph}</span><span><b>${esc(d.st)}</b><span class="sm">${d.mine?'Added by you · on this phone only · <span class="del" data-del="'+d.mine+'">Remove</span>':esc(d.a)+' → '+esc(d.b)+' · CD '+d.cd}${dd!=null?` · <b style="display:inline;color:var(--red)">${dd<10?dd.toFixed(1):Math.round(dd)} mi away</b>`:''}</span></span></button>`).join(''):'<div class="empty">No cameras match that search.</div>';};
+ list.innerHTML=show.length?show.map(([d,dd])=>`<button class="row${d.i===sel?' on':''}" data-i="${d.i}"><span class="m">${d.mph}</span><span><b>${esc(d.st)}</b><span class="sm">${d.mine?'Added by you · on this phone only · <span class="del" data-del="'+d.mine+'">Remove</span>':esc(d.a)+' → '+esc(d.b)+' · CD '+d.cd+' · 📷📷 both directions'}${dd!=null?` · <b style="display:inline;color:var(--red)">${dd<10?dd.toFixed(1):Math.round(dd)} mi away</b>`:''}</span></span></button>`).join(''):'<div class="empty">No cameras match that search.</div>';};
 list.addEventListener('click',e=>{const dl=e.target.closest('[data-del]');if(dl){e.stopPropagation();MY=MY.filter(m=>String(m.id)!==dl.dataset.del);try{localStorage.setItem('mycams',JSON.stringify(MY))}catch(_){}location.reload();return;}const r=e.target.closest('.row');if(r){pick(+r.dataset.i,true);document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});}});
 q.addEventListener('input',renderList);cd.addEventListener('change',renderList);
 const F=[["Under 11 mph","No ticket"],["11–15 mph","$50"],["16–25 mph","$100"],["26+ mph","$200"],["100 mph or faster","$500"]];
@@ -316,7 +317,7 @@ const onPos=p=>{lastFixT=Date.now();const c=p.coords,ll=[c.latitude,c.longitude]
  $('hNext').innerHTML=best?`<div class="ls"><div><small>LIMIT</small>${best.mph}</div></div><div><span class="sm">${near?'Camera ahead':'Next camera'}</span><br><b>${esc(best.st)}</b></div><div class="dd">${fmt(bd)}</div>`:'<span class="sm">No cameras nearby</span>';
  const zc=near&&(bA||bd<.15)?best:null;
  NT.forEach((el,k)=>{if(k.startsWith('cam')&&(!zc||k!=='cam'+zc.i))unnote(k);});
- if(zc)note('cam'+zc.i,'cam','Speed camera ahead · '+fmt(bd),`${zc.st} · limit ${zc.mph} mph`);
+ if(zc)note('cam'+zc.i,'cam','Speed camera ahead · '+fmt(bd),`${zc.st} · limit ${zc.mph} mph${zc.mine?'':' · cameras both directions'}`);
  const tick=near&&bd<.3&&mph!=null&&mph>=best.mph+11;
  if(tick)note('slow','slow','Slow down',`You're at ${Math.round(mph)} mph in a ${best.mph} zone`);else unnote('slow');};
 const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),inApp=/FBAN|FBAV|Instagram|Line\/|GSA\/|Claude|wv\)/.test(ua)||window.self!==window.top;
