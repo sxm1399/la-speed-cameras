@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LA Speed Cameras</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>/* required styles */
+
+.leaflet-pane,
+.leaflet-tile,
+.leaflet-marker-icon,
+.leaflet-marker-shadow,
+.leaflet-tile-container,
+.leaflet-pane > svg,
+.leaflet-pane > canvas,
+.leaflet-zoom-box,
+.leaflet-image-layer,
+.leaflet-layer {
+	position: absolute;
+	left: 0;
+	top: 0;
+	}
+.leaflet-container {
+	overflow: hidden;
+	}
+.leaflet-tile,
+.leaflet-marker-icon,
+.leaflet-marker-shadow {
+	-webkit-user-select: none;
+	   -moz-user-select: none;
+	        user-select: none;
+	  -webkit-user-drag: none;
+	}
+/* Prevents IE11 from highlighting tiles in blue */
+.leaflet-tile::selection {
+	background: transparent;
+}
+/* Safari renders non-retina tile on retina better with this, but Chrome is worse */
+.leaflet-safari .leaflet-tile {
+	image-rendering: -webkit-optimize-contrast;
+	}
+/* hack that prevents hw layers "stretching" when loading new tiles */
+.leaflet-safari .leaflet-tile-container {
+	width: 1600px;
+	height: 1600px;
+	-webkit-transform-origin: 0 0;
+	}
+.leaflet-marker-icon,
+.leaflet-marker-shadow {
+	display: block;
+	}
+/* .leaflet-container svg: reset svg max-width decleration shipped in Joomla! (joomla.org) 3.x */
+/* .leaflet-container img: map is broken in FF if you have max-width: 100% on tiles */
+.leaflet-container .leaflet-overlay-pane svg {
+	max-width: none !important;
+	max-height: none !important;
+	}
+.leaflet-container .leaflet-marker-pane img,
+.leaflet-container .leaflet-shadow-pane img,
+.leaflet-container .leaflet-tile-pane img,
+.leaflet-container img.leaflet-image-layer,
+.leaflet-container .leaflet-tile {
+	max-width: none !important;
+	max-height: none !important;
+	width: auto;
+	padding: 0;
+	}
+
+.leaflet-container img.leaflet-tile {
+	/* See: https://bugs.chromium.org/p/chromium/issues/detail?id=600120 */
+	mix-blend-mode: plus-lighter;
+}
+
+.leaflet-container.leaflet-touch-zoom {
+	-ms-touch-action: pan-x pan-y;
+	touch-action: pan-x pan-y;
+	}
+.leaflet-container.leaflet-touch-drag {
+	-ms-touch-action: pinch-zoom;
+	/* Fallback for FF which doesn't support pinch-zoom */
+	touch-action: none;
+	touch-action: pinch-zoom;
+}
+.leaflet-container.leaflet-touch-drag.leaflet-touch-zoom {
+	-ms-touch-action: none;
+	touch-action: none;
+}
+.leaflet-container {
+	-webkit-tap-highlight-color: transparent;
+}
+.leaflet-container a {
+	-webkit-tap-highlight-color: rgba(51, 181, 229, 0.4);
+}
+.leaflet-tile {
+	filter: inherit;
+	visibility: hidden;
+	}
+.leaflet-tile-loaded {
+	visibility: inherit;
+	}
+.leaflet-zoom-box {
+	width: 0;
+	height: 0;
+	-moz-box-sizing: border-box;
+	     box-sizing: border-box;
+	z-index: 800;
+	}
+/* workaround for https://bugzilla.mozilla.org/show_bug.cgi?id=888319 */
+.leaflet-overlay-pane svg {
+	-moz-user-select: none;
+	}
+
+.leaflet-pane         { z-index: 400; }
+
+.leaflet-tile-pane    { z-index: 200; }
+.leaflet-overlay-pane { z-index: 400; }
+.leaflet-shadow-pane  { z-index: 500; }
+.leaflet-marker-pane  { z-index: 600; }
+.leaflet-tooltip-pane   { z-index: 650; }
+.leaflet-popup-pane   { z-index: 700; }
+
+.leaflet-map-pane canvas { z-index: 100; }
+.leaflet-map-pane svg    { z-index: 200; }
+
+.leaflet-vml-shape {
+	width: 1px;
+	height: 1px;
+	}
+.lvml {
+	behavior: url(#default#VML);
+	display: inline-block;
+	position: absolute;
+	}
+
+
+/* control positioning */
+
+.leaflet-control {
+	position: relative;
+	z-index: 800;
+	pointer-events: visiblePainted; /* IE 9-10 doesn't have auto */
+	pointer-events: auto;
+	}
+.leaflet-top,
+.leaflet-bottom {
+	position: absolute;
+	z-index: 1000;
+	pointer-events: none;
+	}
+.leaflet-top {
+	top: 0;
+	}
+.leaflet-right {
+	right: 0;
+	}
+.leaflet-bottom {
+	bottom: 0;
+	}
+.leaflet-left {
+	left: 0;
+	}
+.leaflet-control {
+	float: left;
+	clear: both;
+	}
+.leaflet-right .leaflet-control {
+	float: right;
+	}
+.leaflet-top .leaflet-control {
+	margin-top: 10px;
+	}
+.leaflet-bottom .leaflet-control {
+	margin-bottom: 10px;
+	}
+.leaflet-left .leaflet-control {
+	margin-left: 10px;
+	}
+.leaflet-right .leaflet-control {
+	margin-right: 10px;
+	}
+
+
+/* zoom and fade animations */
+
+.leaflet-fade-anim .leaflet-popup {
+	opacity: 0;
+	-webkit-transition: opacity 0.2s linear;
+	   -moz-transition: opacity 0.2s linear;
+	        transition: opacity 0.2s linear;
+	}
+.leaflet-fade-anim .leaflet-map-pane .leaflet-popup {
+	opacity: 1;
+	}
+.leaflet-zoom-animated {
+	-webkit-transform-origin: 0 0;
+	    -ms-transform-origin: 0 0;
+	        transform-origin: 0 0;
+	}
+svg.leaflet-zoom-animated {
+	will-change: transform;
+}
+
+.leaflet-zoom-anim .leaflet-zoom-animated {
+	-webkit-transition: -webkit-transform 0.25s cubic-bezier(0,0,0.25,1);
+	   -moz-transition:    -moz-transform 0.25s cubic-bezier(0,0,0.25,1);
+	        transition:         transform 0.25s cubic-bezier(0,0,0.25,1);
+	}
+.leaflet-zoom-anim .leaflet-tile,
+.leaflet-pan-anim .leaflet-tile {
+	-webkit-transition: none;
+	   -moz-transition: none;
+	        transition: none;
+	}
+
+.leaflet-zoom-anim .leaflet-zoom-hide {
+	visibility: hidden;
+	}
+
+
+/* cursors */
+
+.leaflet-interactive {
+	cursor: pointer;
+	}
+.leaflet-grab {
+	cursor: -webkit-grab;
+	cursor:    -moz-grab;
+	cursor:         grab;
+	}
+.leaflet-crosshair,
+.leaflet-crosshair .leaflet-interactive {
+	cursor: crosshair;
+	}
+.leaflet-popup-pane,
+.leaflet-control {
+	cursor: auto;
+	}
+.leaflet-dragging .leaflet-grab,
+.leaflet-dragging .leaflet-grab .leaflet-interactive,
+.leaflet-dragging .leaflet-marker-draggable {
+	cursor: move;
+	cursor: -webkit-grabbing;
+	cursor:    -moz-grabbing;
+	cursor:         grabbing;
+	}
+
+/* marker & overlays interactivity */
+.leaflet-marker-icon,
+.leaflet-marker-shadow,
+.leaflet-image-layer,
+.leaflet-pane > svg path,
+.leaflet-tile-container {
+	pointer-events: none;
+	}
+
+.leaflet-marker-icon.leaflet-interactive,
+.leaflet-image-layer.leaflet-interactive,
+.leaflet-pane > svg path.leaflet-interactive,
+svg.leaflet-image-layer.leaflet-interactive path {
+	pointer-events: visiblePainted; /* IE 9-10 doesn't have auto */
+	pointer-events: auto;
+	}
+
+/* visual tweaks */
+
+.leaflet-container {
+	background: #ddd;
+	outline-offset: 1px;
+	}
+.leaflet-container a {
+	color: #0078A8;
+	}
+.leaflet-zoom-box {
+	border: 2px dotted #38f;
+	background: rgba(255,255,255,0.5);
+	}
+
+
+/* general typography */
+.leaflet-container {
+	font-family: "Helvetica Neue", Arial, Helvetica, sans-serif;
+	font-size: 12px;
+	font-size: 0.75rem;
+	line-height: 1.5;
+	}
+
+
+/* general toolbar styles */
+
+.leaflet-bar {
+	box-shadow: 0 1px 5px rgba(0,0,0,0.65);
+	border-radius: 4px;
+	}
+.leaflet-bar a {
+	background-color: #fff;
+	border-bottom: 1px solid #ccc;
+	width: 26px;
+	height: 26px;
+	line-height: 26px;
+	display: block;
+	text-align: center;
+	text-decoration: none;
+	color: black;
+	}
+.leaflet-bar a,
+.leaflet-control-layers-toggle {
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+	display: block;
+	}
+.leaflet-bar a:hover,
+.leaflet-bar a:focus {
+	background-color: #f4f4f4;
+	}
+.leaflet-bar a:first-child {
+	border-top-left-radius: 4px;
+	border-top-right-radius: 4px;
+	}
+.leaflet-bar a:last-child {
+	border-bottom-left-radius: 4px;
+	border-bottom-right-radius: 4px;
+	border-bottom: none;
+	}
+.leaflet-bar a.leaflet-disabled {
+	cursor: default;
+	background-color: #f4f4f4;
+	color: #bbb;
+	}
+
+.leaflet-touch .leaflet-bar a {
+	width: 30px;
+	height: 30px;
+	line-height: 30px;
+	}
+.leaflet-touch .leaflet-bar a:first-child {
+	border-top-left-radius: 2px;
+	border-top-right-radius: 2px;
+	}
+.leaflet-touch .leaflet-bar a:last-child {
+	border-bottom-left-radius: 2px;
+	border-bottom-right-radius: 2px;
+	}
+
+/* zoom control */
+
+.leaflet-control-zoom-in,
+.leaflet-control-zoom-out {
+	font: bold 18px 'Lucida Console', Monaco, monospace;
+	text-indent: 1px;
+	}
+
+.leaflet-touch .leaflet-control-zoom-in, .leaflet-touch .leaflet-control-zoom-out  {
+	font-size: 22px;
+	}
+
+
+/* layers control */
+
+.leaflet-control-layers {
+	box-shadow: 0 1px 5px rgba(0,0,0,0.4);
+	background: #fff;
+	border-radius: 5px;
+	}
+.leaflet-control-layers-toggle {
+	background-image: url(images/layers.png);
+	width: 36px;
+	height: 36px;
+	}
+.leaflet-retina .leaflet-control-layers-toggle {
+	background-image: url(images/layers-2x.png);
+	background-size: 26px 26px;
+	}
+.leaflet-touch .leaflet-control-layers-toggle {
+	width: 44px;
+	height: 44px;
+	}
+.leaflet-control-layers .leaflet-control-layers-list,
+.leaflet-control-layers-expanded .leaflet-control-layers-toggle {
+	display: none;
+	}
+.leaflet-control-layers-expanded .leaflet-control-layers-list {
+	display: block;
+	position: relative;
+	}
+.leaflet-control-layers-expanded {
+	padding: 6px 10px 6px 6px;
+	color: #333;
+	background: #fff;
+	}
+.leaflet-control-layers-scrollbar {
+	overflow-y: scroll;
+	overflow-x: hidden;
+	padding-right: 5px;
+	}
+.leaflet-control-layers-selector {
+	margin-top: 2px;
+	position: relative;
+	top: 1px;
+	}
+.leaflet-control-layers label {
+	display: block;
+	font-size: 13px;
+	font-size: 1.08333em;
+	}
+.leaflet-control-layers-separator {
+	height: 0;
+	border-top: 1px solid #ddd;
+	margin: 5px -10px 5px -6px;
+	}
+
+/* Default icon URLs */
+.leaflet-default-icon-path { /* used only in path-guessing heuristic, see L.Icon.Default */
+	background-image: url(images/marker-icon.png);
+	}
+
+
+/* attribution and scale controls */
+
+.leaflet-container .leaflet-control-attribution {
+	background: #fff;
+	background: rgba(255, 255, 255, 0.8);
+	margin: 0;
+	}
+.leaflet-control-attribution,
+.leaflet-control-scale-line {
+	padding: 0 5px;
+	color: #333;
+	line-height: 1.4;
+	}
+.leaflet-control-attribution a {
+	text-decoration: none;
+	}
+.leaflet-control-attribution a:hover,
+.leaflet-control-attribution a:focus {
+	text-decoration: underline;
+	}
+.leaflet-attribution-flag {
+	display: inline !important;
+	vertical-align: baseline !important;
+	width: 1em;
+	height: 0.6669em;
+	}
+.leaflet-left .leaflet-control-scale {
+	margin-left: 5px;
+	}
+.leaflet-bottom .leaflet-control-scale {
+	margin-bottom: 5px;
+	}
+.leaflet-control-scale-line {
+	border: 2px solid #777;
+	border-top: none;
+	line-height: 1.1;
+	padding: 2px 5px 1px;
+	white-space: nowrap;
+	-moz-box-sizing: border-box;
+	     box-sizing: border-box;
+	background: rgba(255, 255, 255, 0.8);
+	text-shadow: 1px 1px #fff;
+	}
+.leaflet-control-scale-line:not(:first-child) {
+	border-top: 2px solid #777;
+	border-bottom: none;
+	margin-top: -2px;
+	}
+.leaflet-control-scale-line:not(:first-child):not(:last-child) {
+	border-bottom: 2px solid #777;
+	}
+
+.leaflet-touch .leaflet-control-attribution,
+.leaflet-touch .leaflet-control-layers,
+.leaflet-touch .leaflet-bar {
+	box-shadow: none;
+	}
+.leaflet-touch .leaflet-control-layers,
+.leaflet-touch .leaflet-bar {
+	border: 2px solid rgba(0,0,0,0.2);
+	background-clip: padding-box;
+	}
+
+
+/* popup */
+
+.leaflet-popup {
+	position: absolute;
+	text-align: center;
+	margin-bottom: 20px;
+	}
+.leaflet-popup-content-wrapper {
+	padding: 1px;
+	text-align: left;
+	border-radius: 12px;
+	}
+.leaflet-popup-content {
+	margin: 13px 24px 13px 20px;
+	line-height: 1.3;
+	font-size: 13px;
+	font-size: 1.08333em;
+	min-height: 1px;
+	}
+.leaflet-popup-content p {
+	margin: 17px 0;
+	margin: 1.3em 0;
+	}
+.leaflet-popup-tip-container {
+	width: 40px;
+	height: 20px;
+	position: absolute;
+	left: 50%;
+	margin-top: -1px;
+	margin-left: -20px;
+	overflow: hidden;
+	pointer-events: none;
+	}
+.leaflet-popup-tip {
+	width: 17px;
+	height: 17px;
+	padding: 1px;
+
+	margin: -10px auto 0;
+	pointer-events: auto;
+
+	-webkit-transform: rotate(45deg);
+	   -moz-transform: rotate(45deg);
+	    -ms-transform: rotate(45deg);
+	        transform: rotate(45deg);
+	}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+	background: white;
+	color: #333;
+	box-shadow: 0 3px 14px rgba(0,0,0,0.4);
+	}
+.leaflet-container a.leaflet-popup-close-button {
+	position: absolute;
+	top: 0;
+	right: 0;
+	border: none;
+	text-align: center;
+	width: 24px;
+	height: 24px;
+	font: 16px/24px Tahoma, Verdana, sans-serif;
+	color: #757575;
+	text-decoration: none;
+	background: transparent;
+	}
+.leaflet-container a.leaflet-popup-close-button:hover,
+.leaflet-container a.leaflet-popup-close-button:focus {
+	color: #585858;
+	}
+.leaflet-popup-scrolled {
+	overflow: auto;
+	}
+
+.leaflet-oldie .leaflet-popup-content-wrapper {
+	-ms-zoom: 1;
+	}
+.leaflet-oldie .leaflet-popup-tip {
+	width: 24px;
+	margin: 0 auto;
+
+	-ms-filter: "progid:DXImageTransform.Microsoft.Matrix(M11=0.70710678, M12=0.70710678, M21=-0.70710678, M22=0.70710678)";
+	filter: progid:DXImageTransform.Microsoft.Matrix(M11=0.70710678, M12=0.70710678, M21=-0.70710678, M22=0.70710678);
+	}
+
+.leaflet-oldie .leaflet-control-zoom,
+.leaflet-oldie .leaflet-control-layers,
+.leaflet-oldie .leaflet-popup-content-wrapper,
+.leaflet-oldie .leaflet-popup-tip {
+	border: 1px solid #999;
+	}
+
+
+/* div icon */
+
+.leaflet-div-icon {
+	background: #fff;
+	border: 1px solid #666;
+	}
+
+
+/* Tooltip */
+/* Base styles for the element that has a tooltip */
+.leaflet-tooltip {
+	position: absolute;
+	padding: 6px;
+	background-color: #fff;
+	border: 1px solid #fff;
+	border-radius: 3px;
+	color: #222;
+	white-space: nowrap;
+	-webkit-user-select: none;
+	-moz-user-select: none;
+	-ms-user-select: none;
+	user-select: none;
+	pointer-events: none;
+	box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+	}
+.leaflet-tooltip.leaflet-interactive {
+	cursor: pointer;
+	pointer-events: auto;
+	}
+.leaflet-tooltip-top:before,
+.leaflet-tooltip-bottom:before,
+.leaflet-tooltip-left:before,
+.leaflet-tooltip-right:before {
+	position: absolute;
+	pointer-events: none;
+	border: 6px solid transparent;
+	background: transparent;
+	content: "";
+	}
+
+/* Directions */
+
+.leaflet-tooltip-bottom {
+	margin-top: 6px;
+}
+.leaflet-tooltip-top {
+	margin-top: -6px;
+}
+.leaflet-tooltip-bottom:before,
+.leaflet-tooltip-top:before {
+	left: 50%;
+	margin-left: -6px;
+	}
+.leaflet-tooltip-top:before {
+	bottom: 0;
+	margin-bottom: -12px;
+	border-top-color: #fff;
+	}
+.leaflet-tooltip-bottom:before {
+	top: 0;
+	margin-top: -12px;
+	margin-left: -6px;
+	border-bottom-color: #fff;
+	}
+.leaflet-tooltip-left {
+	margin-left: -6px;
+}
+.leaflet-tooltip-right {
+	margin-left: 6px;
+}
+.leaflet-tooltip-left:before,
+.leaflet-tooltip-right:before {
+	top: 50%;
+	margin-top: -6px;
+	}
+.leaflet-tooltip-left:before {
+	right: 0;
+	margin-right: -12px;
+	border-left-color: #fff;
+	}
+.leaflet-tooltip-right:before {
+	left: 0;
+	margin-left: -12px;
+	border-right-color: #fff;
+	}
+
+/* Printing */
+
+@media print {
+	/* Prevent printers from removing background-images of controls. */
+	.leaflet-control {
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+		}
+	}
+</style>
+<style>
+/* VOICE: plain, practical driver's tool — calm, legible at a glance
+   IDEA: a modern road map, like a clean navigation app, with speed-limit-sign details
+   PICTURE: a real vector map of LA (neighborhoods, coastline, freeways) with red camera pins
+   COLOUR and TYPE: warm paper land, soft blue ocean, amber freeways, one sharp camera red; Overpass
+   LAYOUT: map first with area chips, selected camera card, searchable list, ticket checker */
+:root{color-scheme:light dark;--bg:light-dark(#f6f5f1,#121416);--card:light-dark(#fff,#1c1f23);--ink:light-dark(#16181b,#eef0f2);--mute:light-dark(#5d636b,#a3aab3);--line:light-dark(#e4e1da,#2a2e34);--sea:light-dark(#bcd9ea,#0c1c28);--land:light-dark(#f3f0e7,#1f2328);--edge:light-dark(#dcd6c6,#2f343b);--fwy:light-dark(#f5b54a,#c98a22);--case:light-dark(#d08a1c,#5e420f);--red:#e0242f;--amber:light-dark(#b26a00,#f2a43a);--ok:light-dark(#1f7a4a,#4cc98a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,4vw,44px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1,h2{line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(28px,6vw,44px);font-weight:800}
+h2{font-size:clamp(22px,4vw,30px);font-weight:800;margin-bottom:14px}
+.sm{font-size:13px;color:var(--mute)}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+.sign{flex:none;width:60px;height:76px;border:3px solid #111;border-radius:6px;background:#fff;color:#111;display:grid;place-items:center;text-align:center;line-height:1;font-weight:800;padding:4px}
+.sign small{font-size:9px;display:block}.sign b{font-size:27px}
+.presets{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:4px;scrollbar-width:none}
+.presets button{flex:none;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;box-shadow:0 1px 2px #0001}
+.presets button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.mapwrap{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 6px 24px #0000001a}
+#map{height:clamp(460px,72vh,700px);background:var(--sea);font-family:inherit}
+.leaflet-container{background:var(--sea)}
+.land{fill:var(--land);fill-opacity:1;stroke:var(--edge);stroke-width:.8px}
+.case{stroke:var(--case);stroke-linecap:round;stroke-linejoin:round;fill:none}
+.fwy{stroke:var(--fwy);stroke-linecap:round;stroke-linejoin:round;fill:none}
+.street{stroke:light-dark(#fff,#3b4048);fill:none}.scase{stroke:light-dark(#e2dccb,#2a2e34);fill:none}.slab{overflow:visible}.slab>span{display:inline-block;font-size:11px;font-weight:600;color:light-dark(#6b6558,#9aa1aa);white-space:nowrap;text-shadow:0 0 3px var(--land),0 0 3px var(--land);pointer-events:none;;font-size:10.5px;line-height:1;text-shadow:0 0 2px light-dark(#fff,#3b4048),0 0 3px light-dark(#fff,#3b4048),0 0 4px light-dark(#fff,#3b4048);transform:translate(-50%,-50%)}.slab.v>span{transform:translate(-50%,-50%) rotate(-90deg)}
+.hwy2{stroke:light-dark(#fff,#3a3f46);fill:none}
+.cam{fill:var(--red);fill-opacity:1;stroke:#fff;stroke-width:2.5px;cursor:pointer}
+.cam.dim{fill-opacity:.25;stroke-opacity:.4}
+.ring{fill:none;stroke:var(--red);stroke-width:3px;animation:pulse 1.6s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pulse{from{opacity:.9;transform:scale(.6)}to{opacity:0;transform:scale(1.6)}}
+.hood{overflow:visible}.hood>span{display:inline-block;color:var(--mute);font-size:11px;font-weight:600;white-space:nowrap;text-align:center;text-shadow:0 0 3px var(--land),0 0 3px var(--land);pointer-events:none;;transform:translate(-50%,-50%)}
+.shield{overflow:visible}.shield>span{display:inline-block;background:#fff;color:#1d4fa0;border:2px solid #1d4fa0;border-radius:4px 4px 9px 9px;font-weight:800;font-size:11px;line-height:16px;text-align:center;padding:0 3px;;pointer-events:none;box-shadow:0 1px 2px #0003;transform:translate(-50%,-50%)}
+.clab{overflow:visible}.clab>span{display:inline-block;font-size:12px;font-weight:700;color:var(--ink);white-space:nowrap;background:var(--card);border:1.5px solid var(--red);border-radius:10px;padding:1px 7px;line-height:16px;box-shadow:0 1px 3px #0003;pointer-events:none;transform:translate(13px,-50%)}
+.leaflet-control-zoom a{width:44px!important;height:44px!important;line-height:44px!important;font-size:22px!important;background:var(--card)!important;color:var(--ink)!important;border-color:var(--line)!important}
+.leaflet-control-attribution{background:color-mix(in srgb,var(--card) 80%,transparent)!important;color:var(--mute)!important;font-size:10px}
+.leaflet-control-attribution a{color:var(--mute)!important}
+.mbox{position:relative}
+.hud{position:absolute;z-index:900;top:10px;left:64px;right:10px;display:flex;gap:10px;align-items:stretch;pointer-events:none}
+.hud[hidden],.warn[hidden],.gpsmsg[hidden],.rc[hidden]{display:none}
+.hud .spd{flex:none;width:92px;height:92px;border-radius:50%;background:var(--card);border:5px solid var(--ok);display:grid;place-content:center;text-align:center;box-shadow:0 4px 14px #0003;line-height:1}
+.hud .spd b{font-size:38px;font-weight:800}.hud .spd small{font-size:12px;color:var(--mute)}
+.hud .spd.over{border-color:var(--red);background:var(--red);color:#fff}.hud .spd.over small{color:#fff}
+.hud .nxt{flex:1;background:var(--card);border-radius:14px;padding:10px 12px;box-shadow:0 4px 14px #0003;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:center;line-height:1.25}
+.hud .nxt .ls{grid-row:span 2;width:40px;height:50px;border:2.5px solid #111;border-radius:4px;background:#fff;color:#111;display:grid;place-items:center;font-weight:800;font-size:19px;line-height:1;text-align:center}
+.hud .nxt .ls small{font-size:7px;display:block}
+.hud .nxt b{font-size:16px}.hud .nxt .dd{font-size:22px;font-weight:800}
+.warn{position:absolute;z-index:901;left:10px;right:10px;top:112px;background:var(--red);color:#fff;border-radius:14px;padding:12px 16px;font-weight:800;font-size:20px;text-align:center;box-shadow:0 6px 20px #e0242f66;animation:flash 1s ease-in-out infinite alternate}
+@keyframes flash{from{opacity:1}to{opacity:.75}}
+.dbar{position:absolute;z-index:900;bottom:26px;left:50%;transform:translateX(-50%);display:flex;gap:10px}
+.dbar button{min-height:52px;border-radius:26px;border:0;font-weight:800;font-size:17px;cursor:pointer;box-shadow:0 6px 18px #0004}
+.go{padding:0 26px;background:#1d6fe0;color:#fff}.go.stop{background:#16181b;color:#fff}
+.rc{width:52px;background:var(--card);color:var(--ink);font-size:24px}
+.me{fill:#1d6fe0;fill-opacity:1;stroke:#fff;stroke-width:3px}.meacc{fill:#1d6fe0;fill-opacity:.12;stroke:#1d6fe0;stroke-opacity:.3;stroke-width:1px}
+.dset{display:flex;flex-wrap:wrap;gap:6px 18px;padding:10px 16px;border-top:1px solid var(--line);font-size:14px;align-items:center}
+.tg{display:flex;align-items:center;gap:6px;margin:0;font-weight:600;min-height:44px}
+.tg select{min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:2px 6px;font-size:16px}
+.tg input{width:20px;height:20px;accent-color:#1d6fe0}
+.gpsmsg{padding:12px 16px;border-top:1px solid var(--line);background:color-mix(in srgb,#1d6fe0 10%,var(--card));font-size:15px}
+.gpsmsg a{color:#1d6fe0;font-weight:800;word-break:break-all}
+body.driving #map{height:calc(100svh - 150px)}
+.pop{border-top:1px solid var(--line);padding:12px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 14px;align-items:center}
+.pop .lim{grid-row:span 3;width:52px;height:64px;border:3px solid #111;border-radius:5px;background:#fff;color:#111;display:grid;place-items:center;font-weight:800;font-size:24px;line-height:1;text-align:center}
+.pop .lim small{font-size:8px;display:block}
+.pop h3{margin:0;font-size:19px;line-height:1.2}
+.pop a{color:inherit;font-weight:600;font-size:14px;display:inline-block;padding:6px 0}
+</style>
+<section class="band">
+  <div class="top">
+    <div class="sign" aria-hidden="true"><div><small>SPEED<br>LIMIT</small><b id="hdrSign">40</b></div></div>
+    <div><h1>LA speed cameras</h1>
+    <p class="sm" style="margin:4px 0 0"><b id="cnt">124</b> camera zones citywide. Tap <b>Start driving</b> for GPS alerts.</p></div>
+  </div>
+  <div class="presets" id="presets"></div>
+  <div class="mapwrap">
+    <div class="mbox">
+    <div id="map" role="application" aria-label="Map of Los Angeles speed camera zones"></div>
+    <div class="hud" id="hud" hidden>
+      <div class="spd" id="hSpd"><b id="hMph">--</b><small>mph</small></div>
+      <div class="nxt" id="hNext"><span class="sm">Waiting for GPS…</span></div>
+    </div>
+    <div class="warn" id="warn" hidden></div>
+    <div class="dbar">
+      <button id="recenter" class="rc" hidden aria-label="Re-center on my location">◎</button>
+      <button id="drive" class="go">▶ Start driving</button>
+    </div>
+    </div>
+    <div class="dset" id="dset">
+      <label class="tg">Warn me <select id="sDist"><option value=".25">¼ mi</option><option value=".5" selected>½ mi</option><option value="1">1 mi</option></select> before a camera</label>
+      <label class="tg"><input type="checkbox" id="sVoice" checked> Voice</label>
+      <label class="tg"><input type="checkbox" id="sBeep" checked> Beep</label>
+    </div>
+    <div class="gpsmsg" id="gpsmsg" hidden></div>
+    <div class="pop" id="pop"></div>
+  </div>
+  <p class="sm">Camera dots are placed from each zone's cross streets and are approximate. Use "Open in Google Maps" for the exact spot.</p>
+</section>
+
+<style>
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.tools input,.tools select{min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card)}
+.tools input{flex:1 1 220px}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}
+.row{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;align-items:center;cursor:pointer;text-align:left;width:100%}
+.row.on{border-color:var(--red)}
+.row .m{width:44px;height:44px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-weight:800}
+.row b{display:block;line-height:1.25}
+.empty{padding:20px;text-align:center;color:var(--mute)}
+</style>
+<section class="band">
+  <h2>All locations</h2>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search a street, e.g. Tampa" aria-label="Search streets">
+    <select id="cd" aria-label="Council district"><option value="">All districts</option></select>
+  </div>
+  <div class="list" id="list"></div>
+</section>
+
+<style>
+.chk{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:center}
+@media(max-width:600px){.chk{grid-template-columns:minmax(0,1fr)}}
+label{font-weight:600;display:block;margin:10px 0 6px}
+.chk select{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg)}
+input[type=range]{width:100%;height:44px;accent-color:var(--red)}
+.res{text-align:center;padding:18px;border-radius:12px;background:var(--bg)}
+.res .big{font-size:clamp(40px,10vw,64px);font-weight:800;line-height:1}
+table{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+td:last-child,th:last-child{text-align:right;white-space:nowrap}
+tr.hit td{background:color-mix(in srgb,var(--red) 14%,transparent);font-weight:600}
+</style>
+<section class="band">
+  <h2>Would I get a ticket?</h2>
+  <div class="chk">
+    <div>
+      <label for="lim">Speed limit</label>
+      <select id="lim"><option>25</option><option>30</option><option>35</option><option selected>40</option><option>45</option></select>
+      <label for="spd">My speed: <span id="spdv">50</span> mph</label>
+      <input type="range" id="spd" min="20" max="110" value="50">
+    </div>
+    <div class="res" id="res" aria-live="polite"></div>
+  </div>
+  <table><thead><tr><th>Over the limit</th><th>Fine</th></tr></thead><tbody id="fines"></tbody></table>
+  <p class="sm">Cameras only ticket at 11+ mph over the limit. LA's program launched Oct 26, 2026 with about 20 cameras, rolling out to all zones by year end, so a given camera may not be on yet. Locations are from the council-approved list (March 2026); the official map is at ladot.lacity.gov/speed-safety-system.</p>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const D=[
+[1,"Cypress Ave","Macon St","Cazador St",30,34.0960,-118.2240],[1,"Beverly Blvd","Whitmer St","Belmont Ave",35,34.0700,-118.2650],[1,"Wilshire Blvd","La Fayette Park Pl","Park View St",35,34.0590,-118.2805],[1,"8th St","Westmoreland Ave","Hoover St",35,34.0570,-118.2880],[1,"Olympic Blvd","Elden Ave","Hoover St",35,34.0510,-118.2850],[1,"Venice Blvd","Normandie Ave","Catalina St",35,34.0430,-118.2980],[1,"Washington Blvd","New Hampshire Ave","Vermont Ave",35,34.0400,-118.2920],[1,"Figueroa St","Adams Blvd","23rd St",30,34.0305,-118.2720],
+[2,"Sherman Way","Cedar Rd","Costello Ave",35,34.2011,-118.4440],[2,"Magnolia Blvd","Tujunga Ave","Klump Ave",35,34.1650,-118.3800],[2,"Oxnard St","Ethel Ave","Coldwater Canyon Ave",35,34.1795,-118.4180],[2,"Victory Blvd","Mammoth Ave","Ventura Canyon Ave",35,34.1866,-118.4300],[2,"Victory Blvd","Ethel Ave","Coldwater Canyon Ave",35,34.1866,-118.4170],[2,"Laurel Canyon Blvd","Archwood St","Vanowen St",40,34.1960,-118.3960],[2,"Coldwater Canyon Ave","Vanowen St","Bassett St",35,34.1965,-118.4134],[2,"Vanowen St","Morse Ave","Goodland Ave",35,34.1940,-118.4040],
+[3,"Winnetka Ave","Arminta St","Strathern St",35,34.2140,-118.5710],[3,"Ventura Blvd","Winnetka Ave","Chalk Hill Rd",40,34.1680,-118.5750],[3,"Vanowen St","Hatillo Ave","Corbin Ave",35,34.1940,-118.5650],[3,"Victory Blvd","Belmar Ave","Tampa Ave",45,34.1866,-118.5500],[3,"Sherman Way","Calvin Ave","Vanalden Ave",35,34.2011,-118.5390],[3,"Reseda Blvd","Erwin St","Victory Blvd",35,34.1850,-118.5361],[3,"Reseda Blvd","Wyandotte St","Valerio St",35,34.2040,-118.5361],[3,"Victory Blvd","Canby Ave","L.A. River",45,34.1866,-118.5250],
+[4,"Victory Blvd","Newcastle Ave","L.A. River",45,34.1866,-118.5100],[4,"Sherman Way","Lindley Ave","Zelzah Ave",35,34.2011,-118.5230],[4,"White Oak Ave","Margate St","Ventura Blvd",40,34.1620,-118.5190],[4,"Burbank Blvd","Kester Ave","Sepulveda Blvd",35,34.1720,-118.4620],[4,"Hollywood Blvd","Vista St","Camino Palmero St",30,34.1017,-118.3500],[4,"Highland Ave","Franklin Pl","Camrose Dr",35,34.1080,-118.3385],[4,"Western Ave","Franklin Ave","Los Feliz Blvd",35,34.1110,-118.3090],[4,"Fountain Ave","Hoover St","Hyperion Ave",35,34.0950,-118.2810],
+[5,"Olympic Blvd","Greenfield Ave","405 Fwy",35,34.0400,-118.4400],[5,"La Cienega Blvd","18th St","Horner St",35,34.0490,-118.3760],[5,"La Cienega Blvd","Pico Blvd","Olympic Blvd",35,34.0545,-118.3760],[5,"Olympic Blvd","Alvira St","Stearns Dr",35,34.0570,-118.3700],[5,"Olympic Blvd","La Brea Ave","Sycamore Ave",35,34.0578,-118.3460],[5,"La Brea Ave","1st St","Beverly Blvd",30,34.0745,-118.3440],[5,"Melrose Ave","Hayworth Ave","Orange Grove Ave",35,34.0837,-118.3650],[5,"Fairfax Ave","Clinton St","Waring Ave",35,34.0800,-118.3615],
+[6,"Victory Blvd","Louise Ave","High Tech L.A. driveway",45,34.1866,-118.5040],[6,"Balboa Blvd","Orange Line Busway","Archwood St",35,34.1900,-118.5017],[6,"Vanowen St","Firmament Ave","Columbus Ave",35,34.1940,-118.4560],[6,"Victory Blvd","Noble Ave","Cedros Ave",35,34.1866,-118.4530],[6,"Sherman Way","Kester Ave","Sherman Circle",35,34.2011,-118.4570],[6,"Sepulveda Blvd","Stagg St","Saticoy St",35,34.2070,-118.4665],[6,"Nordhoff St","Pacoima Wash","Cedros Ave",35,34.2357,-118.4490],[6,"Nordhoff St","Noble Ave","Pacoima Wash",35,34.2357,-118.4560],[6,"Woodman Ave","Terra Bella St","Nordhoff St",35,34.2395,-118.4313],[6,"Woodman Ave","Roscoe Blvd","Strathern St",35,34.2180,-118.4313],
+[7,"Sepulveda Blvd","Tupper St","Plummer St",35,34.2400,-118.4680],[7,"Van Nuys Blvd","5 Fwy","Laurel Canyon Blvd",35,34.2600,-118.4300],[7,"Laurel Canyon Blvd","Pinney St","Hoyt St",40,34.2690,-118.4210],[7,"Laurel Canyon Blvd","Wolfskill St","Pacoima Wash",40,34.2780,-118.4320],[7,"Van Nuys Blvd","Herrick Ave","De Garmo Ave",35,34.2750,-118.4130],[7,"Polk St","Glenoaks Blvd","Fellows Ave",35,34.2970,-118.4300],[7,"Foothill Blvd","Newhome Ave","Sherman Grove Ave",35,34.2620,-118.3330],
+[8,"Western Ave","24th St","Adams Blvd",35,34.0310,-118.3090],[8,"Martin Luther King Jr Blvd","Hobart Blvd","St Andrews Pl",35,34.0110,-118.3080],[8,"Western Ave","53rd St","55th St",35,33.9930,-118.3090],[8,"Normandie Ave","62nd St","64th St",35,33.9830,-118.3000],[8,"Gage Ave","Halldale Ave","Raymond Ave",35,33.9820,-118.2950],[8,"Florence Ave","Haas Ave","2nd Ave",35,33.9745,-118.3200],[8,"Vermont Ave","Florence Ave","68th St",35,33.9765,-118.2915],[8,"Florence Ave","Vermont Ave","Hoover St",35,33.9745,-118.2880],[8,"Figueroa St","68th St","Gage Ave",35,33.9790,-118.2827],[8,"Gage Ave","Hoover St","Figueroa St",35,33.9820,-118.2845],[8,"Figueroa St","Manchester Ave","83rd St",35,33.9620,-118.2827],
+[9,"Vernon Ave","Hooper Ave","McKinley Ave",30,34.0035,-118.2580],[9,"Slauson Ave","Brentwood St","Inskeep Ave",35,33.9890,-118.2700],[9,"Slauson Ave","Budlong Ave","Menlo Ave",35,33.9890,-118.2960],[9,"Vermont Ave","57th St","58th Pl",35,33.9905,-118.2915],[9,"Avalon Blvd","74th St","77th St",35,33.9715,-118.2650],[9,"Manchester Ave","Wadsworth Ave","Central Ave",35,33.9600,-118.2580],[9,"Central Ave","90th St","92nd St",35,33.9545,-118.2560],
+[10,"La Cienega Blvd","Sawyer St","18th St",35,34.0440,-118.3760],[10,"La Cienega Blvd","Coliseum St","Bowesfield St",35,34.0180,-118.3720],[10,"La Brea Ave","Veronica St","Coliseum St",40,34.0150,-118.3480],[10,"Jefferson Blvd","Crenshaw Blvd","Bronson Ave",35,34.0255,-118.3220],[10,"Arlington Ave","Adams Blvd","18th St",35,34.0370,-118.3180],[10,"Washington Blvd","3rd Ave","Van Ness Ave",35,34.0395,-118.3160],[10,"Olympic Blvd","Irolo St","Fedora St",35,34.0525,-118.2990],[10,"6th St","Berendo St","Vermont Ave",35,34.0640,-118.2935],
+[11,"Barrington Ave","Ohio Ave","Santa Monica Blvd",30,34.0440,-118.4480],[11,"National Blvd","Webster Middle School","405 Fwy",35,34.0280,-118.4250],[11,"Mulholland Dr","Corda Dr","Calvena Dr",35,34.1320,-118.5150],[11,"Venice Blvd","Pisani Pl","Lincoln Blvd",35,33.9965,-118.4520],[11,"Washington Blvd","Marr St","Thatcher Ave",35,33.9850,-118.4550],[11,"Slauson Ave","Culver Blvd","Braddock Dr",25,33.9960,-118.4200],[11,"Vista Del Mar","Culver Blvd","El Segundo city line",40,33.9300,-118.4380],[11,"La Tijera Blvd","Manchester Ave","74th St",40,33.9620,-118.3800],
+[12,"Sesnon Blvd","Reseda Blvd","High Glen Way",45,34.2862,-118.5420],[12,"Balboa Blvd","Tulsa St","Freeway",35,34.2670,-118.5017],[12,"Balboa Blvd","Plummer St","Lassen St",35,34.2467,-118.5017],[12,"Tampa Ave","Merridy St","Lassen St",40,34.2522,-118.5536],[12,"Reseda Blvd","Kinzie St","Superior St",35,34.2476,-118.5361],[12,"Nordhoff St","Geyser Ave","Yolanda Ave",40,34.2357,-118.5475],[12,"Nordhoff St","Petit Ave","Gothic Ave",40,34.2357,-118.4873],[12,"Valley Circle Blvd","Victory Blvd","Highlander Rd",45,34.1800,-118.6520],
+[13,"Highland Ave","Sunset Blvd","Hollywood Blvd",35,34.0995,-118.3385],[13,"Sunset Blvd","Sycamore Ave","McCadden Pl",30,34.0980,-118.3420],[13,"Franklin Ave","Cheremoya Ave","Tamarind Ave",35,34.1055,-118.3180],[13,"Sunset Blvd","Bronson Ave","101 Fwy",30,34.0980,-118.3150],[13,"Santa Monica Blvd","Hobart Ave","Normandie Ave",35,34.0905,-118.3020],[13,"Vermont Ave","Melrose Ave","Marathon St",30,34.0855,-118.2915],[13,"3rd St","Virgil Ave","Commonwealth Ave",35,34.0690,-118.2900],[13,"Sunset Blvd","Rosemont Ave","Alvarado St",35,34.0770,-118.2600],[13,"Riverside Dr","Riverside Terrace","Allesandro St",35,34.0880,-118.2480],
+[14,"Huntington Dr","Topaz St","Monterey Rd",35,34.0980,-118.1800],[14,"Marengo St","Mission Rd","Lord St",35,34.0560,-118.2160],[14,"7th St","Flower St","Grand Ave",25,34.0480,-118.2580],[14,"San Pedro St","6th St","Winston St",40,34.0450,-118.2460],[14,"San Pedro St","15th St","17th St",35,34.0300,-118.2560],[14,"4th St","Pecan St","Boyle Ave",35,34.0420,-118.2210],[14,"Soto St","4th St","6th St",35,34.0380,-118.2080],[14,"4th St","Mott Ave","Evergreen Ave",35,34.0390,-118.1990],
+[15,"103rd St","Fifth Ave","Grandee Ave",30,33.9430,-118.2390],[15,"Grandee Ave","108th St","Century Blvd",25,33.9420,-118.2370],[15,"Wilmington Ave","110th St","113th St",35,33.9350,-118.2390],[15,"Central Ave","109th St","114th St",35,33.9340,-118.2560],[15,"Imperial Hwy","Stanford Ave","Avalon Blvd",35,33.9300,-118.2620],[15,"Vermont Ave","253rd St","255th St",35,33.7860,-118.2920],[15,"Avalon Blvd","Sandison St","N St",35,33.7810,-118.2620],[15,"Gaffey St","1st St","2nd St",35,33.7440,-118.2920]
+].map((r,i)=>({i,cd:r[0],st:r[1],a:r[2],b:r[3],mph:r[4],la:r[5],lo:r[6]}));
+const P={tampa:["Tampa Ave",34.252,-118.54,13.5],north:["Northridge",34.25,-118.52,13],valley:["Valley",34.21,-118.47,11],holly:["Hollywood / Central",34.075,-118.31,13],south:["South LA",33.975,-118.28,13],west:["Westside",34.01,-118.43,12],harbor:["Harbor",33.765,-118.285,13],all:["All LA",34.03,-118.41,10]};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const gm=d=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(d.st+' & '+d.a+', Los Angeles, CA');
+const short=s=>s.replace(/ (Blvd|Ave|St|Dr|Way|Hwy)$/,'');
+const map=L.map('map',{zoomControl:true,minZoom:9,maxZoom:16,maxBounds:[[33.55,-118.95],[34.5,-117.9]],zoomSnap:.5}).setView([P.tampa[1],P.tampa[2]],P.tampa[3]);
+map.attributionControl.setPrefix('').addAttribution('Neighborhoods: LA Times via Code for America · Freeways: Natural Earth');
+['landP','stP','roadP','camP','labP'].forEach((n,k)=>{map.createPane(n).style.zIndex=300+k*50;});
+const hoods=L.layerGroup(),shields=L.layerGroup(),clabs=L.layerGroup();
+const NS=[["Topanga Canyon Blvd",-118.6060,34.160,34.272],["Winnetka Ave",-118.5710,34.165,34.255],["Corbin Ave",-118.5622,34.165,34.275],["Tampa Ave",-118.5536,34.163,34.2775],["Reseda Blvd",-118.5361,34.160,34.290],["Lindley Ave",-118.5274,34.168,34.262],["White Oak Ave",-118.5190,34.155,34.285],["Balboa Blvd",-118.5017,34.155,34.300],["Hayvenhurst Ave",-118.4910,34.165,34.270],["Woodley Ave",-118.4840,34.155,34.265],["Sepulveda Blvd",-118.4665,34.140,34.270],["Van Nuys Blvd",-118.4489,34.150,34.235],["Woodman Ave",-118.4313,34.150,34.260],["Coldwater Canyon Ave",-118.4134,34.140,34.225],["Laurel Canyon Blvd",-118.3960,34.140,34.240]];
+const EW=[["Rinaldi St",34.2775,-118.585,-118.455],["Chatsworth St",34.2650,-118.605,-118.440],["Devonshire St",34.2575,-118.620,-118.430],["Lassen St",34.2504,-118.615,-118.450],["Plummer St",34.2430,-118.620,-118.430],["Nordhoff St",34.2357,-118.620,-118.400],["Parthenia St",34.2285,-118.620,-118.400],["Roscoe Blvd",34.2213,-118.620,-118.380],["Saticoy St",34.2085,-118.620,-118.390],["Sherman Way",34.2011,-118.640,-118.380],["Vanowen St",34.1940,-118.640,-118.380],["Victory Blvd",34.1866,-118.660,-118.380],["Oxnard St",34.1795,-118.600,-118.380],["Burbank Blvd",34.1720,-118.580,-118.380]];
+const VEN=[[34.168,-118.625],[34.170,-118.585],[34.166,-118.55],[34.164,-118.52],[34.160,-118.50],[34.157,-118.47],[34.152,-118.45],[34.148,-118.43],[34.143,-118.40],[34.140,-118.38]];
+const streets=L.layerGroup(),slabs=L.layerGroup();
+const addSt=(ll,n,lp)=>{streets.addLayer(L.polyline(ll,{pane:'stP',className:'scase',weight:6,interactive:false}));streets.addLayer(L.polyline(ll,{pane:'stP',className:'street',weight:3.5,interactive:false}));if(lp)slabs.addLayer(L.marker(lp,{pane:'labP',interactive:false,icon:L.divIcon({className:'slab',iconSize:[0,0],html:'<span>'+esc(n)+'</span>'})}));};
+const lab=(ll,n,v)=>slabs.addLayer(L.marker(ll,{pane:'labP',interactive:false,icon:L.divIcon({className:'slab'+(v?' v':''),iconSize:[0,0],html:'<span>'+esc(n)+'</span>'})}));
+NS.forEach(([n,lo,a,b])=>{addSt([[a,lo],[b,lo]],n);[34.1830,34.2149,34.2467,34.2612].forEach(t=>{if(t>a+.004&&t<b-.004)lab([t,lo],n,1);});});
+EW.forEach(([n,la,w,e])=>{addSt([[la,w],[la,e]],n);[-118.5930,-118.5449,-118.5104,-118.4753,-118.4225].forEach(t=>{if(t>w+.006&&t<e-.006)lab([la,t],n,0);});});
+addSt(VEN,'Ventura Blvd');lab([34.1655,-118.535],'Ventura Blvd',0);lab([34.1505,-118.44],'Ventura Blvd',0);
+let sel=D.find(d=>d.st==='Tampa Ave').i,flt=D,ring=null;
+const cams=D.map(d=>{const m=L.circleMarker([d.la,d.lo],{pane:'camP',radius:8,className:'cam',bubblingMouseEvents:false});m.on('click',()=>pick(d.i,false));m.addTo(map);
+ clabs.addLayer(L.marker([d.la,d.lo],{pane:'labP',interactive:false,icon:L.divIcon({className:'clab',iconSize:[0,0],html:'<span>'+esc(short(d.st))+' · '+d.mph+'</span>'})}));return m;});
+const syncZoom=()=>{const z=map.getZoom();const r=z>=14?10:z>=12?8:z>=11?6.5:5;cams.forEach(c=>c.setRadius(r));
+ z>=13?map.addLayer(hoods):map.removeLayer(hoods);z>=10.5?map.addLayer(shields):map.removeLayer(shields);z>=13?map.addLayer(clabs):map.removeLayer(clabs);z>=11.5?map.addLayer(streets):map.removeLayer(streets);z>=13?map.addLayer(slabs):map.removeLayer(slabs);};
+map.on('zoomend',syncZoom);syncZoom();
+fetch('map.json').then(r=>r.json()).then(m=>{
+ const flip=c=>typeof c[0]==='number'?[c[1],c[0]]:c.map(flip);
+ m.land.forEach(f=>{const rings=f.t==='Polygon'?flip(f.c):flip(f.c);L.polygon(rings,{pane:'landP',className:'land',interactive:false,smoothFactor:.5}).addTo(map);
+  if(f.a>1.2)hoods.addLayer(L.marker(f.p,{pane:'labP',interactive:false,icon:L.divIcon({className:'hood',iconSize:[0,0],html:'<span>'+esc(f.n)+'</span>'})}));});
+ const seen={};
+ m.roads.forEach(r=>{const ll=flip(r.c);
+  if(r.m){L.polyline(ll,{pane:'roadP',className:'case',weight:6,interactive:false}).addTo(map);}
+  L.polyline(ll,{pane:'roadP',className:r.m?'fwy':'hwy2',weight:r.m?4:2.5,interactive:false}).addTo(map);
+  if(r.n&&ll.length>2){seen[r.n]=(seen[r.n]||0)+1;if(seen[r.n]<=3){const p=ll[Math.floor(ll.length/2)];shields.addLayer(L.marker(p,{pane:'labP',interactive:false,icon:L.divIcon({className:'shield',iconSize:[0,0],html:'<span>'+esc(r.n)+'</span>'})}));}}});
+ hoods.eachLayer(()=>{});syncZoom();
+}).catch(()=>{document.getElementById('map').insertAdjacentHTML('beforeend','<p class="sm" style="position:absolute;bottom:8px;left:8px;z-index:999">Base map didn\'t load; camera dots still work.</p>');});
+const pre=document.getElementById('presets');
+pre.innerHTML=Object.entries(P).map(([k,p])=>`<button data-p="${k}" class="${k==='tampa'?'on':''}">${p[0]}</button>`).join('');
+pre.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=P[b.dataset.p];map.flyTo([p[1],p[2]],p[3],{duration:.8});pre.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));});
+map.on('dragstart',()=>pre.querySelectorAll('button').forEach(x=>x.classList.remove('on')));
+const pop=document.getElementById('pop'),list=document.getElementById('list'),q=document.getElementById('q'),cd=document.getElementById('cd');
+const lim=document.getElementById('lim'),spd=document.getElementById('spd'),res=document.getElementById('res'),fines=document.getElementById('fines');
+cd.innerHTML+=[...Array(15)].map((_,i)=>`<option value="${i+1}">Council District ${i+1}</option>`).join('');
+const pick=(i,fly)=>{sel=i;const d=D[i];
+ if(ring)map.removeLayer(ring);ring=L.circleMarker([d.la,d.lo],{pane:'camP',radius:16,className:'ring',interactive:false}).addTo(map);
+ if(fly)map.flyTo([d.la,d.lo],Math.max(map.getZoom(),14),{duration:.8});
+ pop.innerHTML=`<div class="lim"><div><small>LIMIT</small>${d.mph}</div></div><h3>${esc(d.st)}</h3><div class="sm">${esc(d.a)} → ${esc(d.b)} · District ${d.cd} · ticket at ${d.mph+11}+ mph</div><a href="${gm(d)}" target="_blank" rel="noopener">Open in Google Maps ↗</a>`;
+ document.getElementById('hdrSign').textContent=d.mph;lim.value=d.mph;calc();
+ list.querySelectorAll('.row').forEach(r=>r.classList.toggle('on',+r.dataset.i===i));};
+const renderList=()=>{const t=q.value.trim().toLowerCase(),c=cd.value;
+ flt=D.filter(d=>(!c||d.cd==+c)&&(!t||(d.st+' '+d.a+' '+d.b).toLowerCase().includes(t)));
+ const ids=new Set(flt.map(d=>d.i));cams.forEach((m,i)=>{const el=m.getElement();if(el)el.classList.toggle('dim',!ids.has(i));});
+ document.getElementById('cnt').textContent=flt.length;
+ list.innerHTML=flt.length?flt.map(d=>`<button class="row${d.i===sel?' on':''}" data-i="${d.i}"><span class="m">${d.mph}</span><span><b>${esc(d.st)}</b><span class="sm">${esc(d.a)} → ${esc(d.b)} · CD ${d.cd}</span></span></button>`).join(''):'<div class="empty">No cameras match that search.</div>';};
+list.addEventListener('click',e=>{const r=e.target.closest('.row');if(r){pick(+r.dataset.i,true);document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});}});
+q.addEventListener('input',renderList);cd.addEventListener('change',renderList);
+const F=[["Under 11 mph","No ticket"],["11–15 mph","$50"],["16–25 mph","$100"],["26+ mph","$200"],["100 mph or faster","$500"]];
+const calc=()=>{const Lm=+lim.value,sp=+spd.value,ov=sp-Lm;document.getElementById('spdv').textContent=sp;
+ const i=sp>=100?4:ov>=26?3:ov>=16?2:ov>=11?1:0,col=i===0?'var(--ok)':i===1?'var(--amber)':'var(--red)';
+ res.innerHTML=`<div style="font-size:20px;font-weight:600">${sp} in a ${Lm} zone · ${ov>0?ov+' over':'under limit'}</div><div class="big" style="color:${col}">${F[i][1]}</div><div class="sm">${i===0?(ov>0?'Under the 11 mph threshold, but still speeding.':'Within the limit.'):'Mailed to the registered owner.'}</div>`;
+ fines.innerHTML=F.map((f,k)=>`<tr class="${k===i&&i>0?'hit':''}"><td>${f[0]}</td><td>${f[1]}</td></tr>`).join('');};
+lim.addEventListener('change',calc);spd.addEventListener('input',calc);
+const SITE='https://la-speed-cameras.netlify.app';
+const $=id=>document.getElementById(id);
+const hud=$('hud'),warn=$('warn'),dbtn=$('drive'),rc=$('recenter'),gmsg=$('gpsmsg'),sDist=$('sDist'),sVoice=$('sVoice'),sBeep=$('sBeep');
+try{const o=JSON.parse(localStorage.getItem('drv')||'{}');if(o.d)sDist.value=o.d;if(o.v===false)sVoice.checked=false;if(o.b===false)sBeep.checked=false;}catch(e){}
+const saveS=()=>{try{localStorage.setItem('drv',JSON.stringify({d:sDist.value,v:sVoice.checked,b:sBeep.checked}))}catch(e){}};
+[sDist,sVoice,sBeep].forEach(x=>x.addEventListener('change',saveS));
+const mi=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 7917.6*Math.asin(Math.sqrt(x));};
+let watch=null,me=null,acc=null,follow=true,last=null,ac=null,wl=null,lastWarn=0;const prev=new Map(),alerted=new Set();
+const beep=(n=2,f=880)=>{if(!sBeep.checked||!ac)return;for(let k=0;k<n;k++){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+k*.22;o.frequency.value=f;o.type='square';g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.25,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.2);}};
+const say=t=>{if(!sVoice.checked||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.05;speechSynthesis.speak(u);}catch(e){}};
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+const fmt=d=>d<.1?Math.round(d*5280/10)*10+' ft':d.toFixed(d<1?2:1)+' mi';
+const showMsg=h=>{gmsg.innerHTML=h;gmsg.hidden=false;};
+const linkMsg=()=>SITE?`Open the driving version in Safari or Chrome to use GPS:<br><a href="${SITE}" target="_blank" rel="noopener">${SITE}</a>`:'Open this app in your phone\'s browser to use GPS.';
+const onPos=p=>{const c=p.coords,ll=[c.latitude,c.longitude],now=p.timestamp||Date.now();gmsg.hidden=true;
+ let mph=c.speed!=null&&c.speed>=0?c.speed*2.23694:null;
+ if(mph==null&&last){const dt=(now-last.t)/3.6e6;if(dt>=1/3600)mph=mi(last.ll[0],last.ll[1],ll[0],ll[1])/dt;else mph=last.mph;}
+ if(mph!=null&&(mph>130||mph<0))mph=last?last.mph:null;
+ last={ll,t:now,mph};
+ if(!me){acc=L.circle(ll,{radius:c.accuracy,pane:'camP',className:'meacc',interactive:false}).addTo(map);me=L.circleMarker(ll,{radius:9,pane:'camP',className:'me',interactive:false}).addTo(map);map.setView(ll,15);}
+ else{me.setLatLng(ll);acc.setLatLng(ll).setRadius(c.accuracy);if(follow)map.panTo(ll,{animate:true,duration:.5});}
+ const R=+sDist.value;let best=null,bd=1e9;
+ D.forEach(d=>{const dist=mi(ll[0],ll[1],d.la,d.lo),pv=prev.get(d.i);prev.set(d.i,dist);
+  const appr=pv==null||dist<pv-.003;
+  if(dist<=R&&appr&&!alerted.has(d.i)){alerted.add(d.i);beep(3);buzz([250,120,250]);say(`Speed camera ahead. ${d.st}. Limit ${d.mph}.`);pick(d.i,false);}
+  if(dist>R*2+.3)alerted.delete(d.i);
+  if(dist<bd&&(appr||dist<.25)){bd=dist;best=d;}});
+ const near=best&&bd<=R;
+ $('hMph').textContent=mph==null?'--':Math.round(mph);
+ const over=near&&mph!=null&&mph>best.mph;$('hSpd').classList.toggle('over',!!over);
+ $('hNext').innerHTML=best?`<div class="ls"><div><small>LIMIT</small>${best.mph}</div></div><div><span class="sm">${near?'Camera ahead':'Next camera'}</span><br><b>${esc(best.st)}</b></div><div class="dd">${fmt(bd)}</div>`:'<span class="sm">No cameras nearby</span>';
+ const tick=near&&bd<.3&&mph!=null&&mph>=best.mph+11;
+ if(tick){warn.hidden=false;warn.textContent=`SLOW DOWN · ${Math.round(mph)} in a ${best.mph}`;if(Date.now()-lastWarn>6000){lastWarn=Date.now();beep(2,1200);buzz([400]);say('Slow down');}}else warn.hidden=true;};
+const onErr=e=>{if(e.code===1||e.code===2&&!watch){stopDrive();showMsg((e.code===1?'<b>Location is blocked here.</b> ':'<b>Can\'t get GPS.</b> ')+linkMsg());}};
+const stopDrive=()=>{if(watch!=null)navigator.geolocation.clearWatch(watch);watch=null;document.body.classList.remove('driving');hud.hidden=true;warn.hidden=true;rc.hidden=true;dbtn.textContent='▶ Start driving';dbtn.classList.remove('stop');try{wl&&wl.release()}catch(e){}wl=null;setTimeout(()=>map.invalidateSize(),50);};
+const startDrive=async()=>{if(!navigator.geolocation){showMsg(linkMsg());return;}
+ try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();await ac.resume();}catch(e){}
+ try{speechSynthesis.speak(new SpeechSynthesisUtterance(''));}catch(e){}
+ try{wl=await navigator.wakeLock.request('screen');}catch(e){}
+ prev.clear();alerted.clear();last=null;follow=true;
+ document.body.classList.add('driving');hud.hidden=false;dbtn.textContent='■ Stop';dbtn.classList.add('stop');
+ setTimeout(()=>{map.invalidateSize();$('map').scrollIntoView({behavior:'smooth',block:'start'});},60);
+ try{watch=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:1000,timeout:20000});}catch(e){stopDrive();showMsg('<b>Location is blocked here.</b> '+linkMsg());}};
+dbtn.addEventListener('click',()=>watch!=null?stopDrive():startDrive());
+map.on('dragstart',()=>{if(watch!=null){follow=false;rc.hidden=false;}});
+rc.addEventListener('click',()=>{follow=true;rc.hidden=true;if(me)map.setView(me.getLatLng(),Math.max(map.getZoom(),15));});
+document.addEventListener('visibilitychange',async()=>{if(watch!=null&&document.visibilityState==='visible'){try{wl=await navigator.wakeLock.request('screen')}catch(e){}}});
+renderList();pick(sel,false);
+}
+</script>
+</body>
+</html>
