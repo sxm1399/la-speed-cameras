@@ -93,13 +93,15 @@ body.driving{overflow:hidden}body.driving .mbox{position:fixed;inset:0;z-index:5
 body.driving .maplibregl-ctrl-top-left{top:120px}body.driving .tiltb{top:auto;bottom:100px}
 .awk{position:absolute;left:10px;bottom:96px;z-index:1200;background:var(--card);color:var(--ink);font-size:13px;font-weight:700;padding:6px 10px;border-radius:14px;box-shadow:0 2px 8px #0003}.awk.bad{background:#ffd400;color:#111}.awk[hidden]{display:none}
 .cm{width:0;height:0;position:relative;cursor:pointer}
-.cm i{position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:#e0242f;border:2.5px solid #fff;box-shadow:0 1px 4px #0006}
-#map.zsmall .cm i{left:-5px;top:-5px;width:10px;height:10px;border-width:1.5px}
-#map.zbig .cm i{left:-10px;top:-10px;width:20px;height:20px;border-width:3px}
-.cm span{display:none;position:absolute;left:14px;top:-10px;white-space:nowrap;font-size:12px;font-weight:800;line-height:16px;padding:1px 7px;border-radius:10px;background:#fff;color:#b0101b;border:1.5px solid #e0242f;box-shadow:0 1px 3px #0003;pointer-events:none}
-#map.zlab .cm span{display:block}
+.cm i{position:absolute;left:-15px;top:-18px;width:30px;height:36px;border-radius:5px;background:#fff;border:2.5px solid #111;box-shadow:0 0 0 2.5px #e0242f,0 2px 6px #0006;color:#111;font-style:normal;font-weight:800;font-size:15px;line-height:1;display:grid;place-content:center;text-align:center}
+.cm i small{display:block;font-size:5.5px;font-weight:800;letter-spacing:.02em;margin-bottom:1px}
+#map.zsmall .cm i{left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:#e0242f;border:2px solid #fff;box-shadow:0 1px 3px #0006;font-size:0;color:transparent}
+#map.zsmall .cm i small{display:none}
+#map.zbig .cm i{left:-18px;top:-22px;width:36px;height:44px;font-size:19px}#map.zbig .cm i small{font-size:6.5px}
+.cm span{display:none;position:absolute;left:20px;top:-11px;white-space:nowrap;font-size:13px;font-weight:800;line-height:18px;padding:1px 8px;border-radius:10px;background:#e0242f;color:#fff;box-shadow:0 1px 4px #0004;pointer-events:none}
+#map.zlab .cm span{display:block}#map.zbig .cm span{left:24px}
 .cm.dim{opacity:.25}.cm.dim span{display:none!important}
-.cm.sel i::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:3px solid #e0242f;animation:pulse 1.6s ease-out infinite}
+.cm.sel i::after{content:"";position:absolute;inset:-10px;border-radius:10px;border:3px solid #e0242f;animation:pulse 1.6s ease-out infinite}
 .cm.sel{z-index:2}
 .mm{width:0;height:0;position:relative;z-index:3}.mm[hidden]{display:none}
 .mm::before{content:"";position:absolute;left:-22px;top:-22px;width:44px;height:44px;border-radius:50%;background:rgba(29,111,224,.2)}
@@ -144,7 +146,7 @@ body.driving .maplibregl-ctrl-top-left{top:120px}body.driving .tiltb{top:auto;bo
       <label class="tg"><input type="checkbox" id="sVoice" checked> Voice</label>
       <label class="tg"><input type="checkbox" id="sFlash" checked> Flash screen</label>
       <label class="tg"><input type="checkbox" id="sBeep" checked> Beep</label>
-      <span class="sm" style="margin-left:auto">App version 13</span>
+      <span class="sm" style="margin-left:auto">App version 14</span>
     </div>
     <div class="gpsmsg" id="gpsmsg" hidden></div>
   </div>
@@ -210,13 +212,13 @@ const short=s=>s.replace(/ (Blvd|Ave|St|Dr|Way|Hwy)$/,'');
 const map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[P.all[2],P.all[1]],zoom:P.all[3],pitch:40,bearing:0,maxPitch:75,maxBounds:[[-119.2,33.45],[-117.6,34.65]],attributionControl:{compact:true},cooperativeGestures:false});
 map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'top-left');
 let sel=-1,here=null,flt=D,ready=false,meLL=null,meAcc=20,brg=0;
-const camEls=D.map(d=>{const el=document.createElement('div');el.className='cm';el.innerHTML='<i></i><span>'+esc(short(d.st))+' · '+d.mph+'</span>';
+const camEls=D.map(d=>{const el=document.createElement('div');el.className='cm';el.innerHTML='<i><small>LIMIT</small>'+d.mph+'</i><span>📷 '+esc(short(d.st))+'</span>';el.title=d.st+' · '+d.a+' to '+d.b+' · limit '+d.mph;
  el.addEventListener('click',ev=>{ev.stopPropagation();pick(d.i,false);});
  new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([d.lo,d.la]).addTo(map);return el;});
 const meEl=document.createElement('div');meEl.className='mm';meEl.hidden=true;const meMk=new maplibregl.Marker({element:meEl,anchor:'center'}).setLngLat([P.all[2],P.all[1]]).addTo(map);
 const upd=()=>{const ids=new Set(flt.map(d=>d.i));camEls.forEach((el,i)=>{el.classList.toggle('dim',!ids.has(i));el.classList.toggle('sel',i===sel);});
  if(meLL){meMk.setLngLat(meLL);meEl.hidden=false;}};
-const zcls=()=>{const z=map.getZoom(),c=document.getElementById('map');c.classList.toggle('zlab',z>=12.5);c.classList.toggle('zbig',z>=14);c.classList.toggle('zsmall',z<11);};
+const zcls=()=>{const z=map.getZoom(),c=document.getElementById('map');c.classList.toggle('zlab',z>=12);c.classList.toggle('zbig',z>=14);c.classList.toggle('zsmall',z<11);};
 map.on('zoom',zcls);zcls();upd();
 map.on('load',()=>{ready=true;
  try{if(map.getLayer('building-3d')){map.setPaintProperty('building-3d','fill-extrusion-opacity',.85);}}catch(e){}});
