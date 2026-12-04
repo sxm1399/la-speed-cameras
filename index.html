@@ -727,7 +727,7 @@ button,select,input{font:inherit;color:inherit}
 .hud .nxt b{font-size:16px}.hud .nxt .dd{font-size:22px;font-weight:800}
 .warn{position:absolute;z-index:901;left:10px;right:10px;top:112px;background:var(--red);color:#fff;border-radius:14px;padding:12px 16px;font-weight:800;font-size:20px;text-align:center;box-shadow:0 6px 20px #e0242f66;animation:flash 1s ease-in-out infinite alternate}
 @keyframes flash{from{opacity:1}to{opacity:.75}}
-.dbar{position:absolute;z-index:900;bottom:26px;left:50%;transform:translateX(-50%);display:flex;gap:10px}
+.dbar{position:absolute;z-index:1200;bottom:26px;left:50%;transform:translate3d(-50%,0,0);-webkit-transform:translate3d(-50%,0,0);display:flex;gap:10px}.hud,.warn{transform:translate3d(0,0,0);z-index:1200}.dbar button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .dbar button{min-height:52px;border-radius:26px;border:0;font-weight:800;font-size:17px;cursor:pointer;box-shadow:0 6px 18px #0004}
 .go{padding:0 26px;background:#1d6fe0;color:#fff}.go.stop{background:#16181b;color:#fff}
 .rc{width:52px;background:var(--card);color:var(--ink);font-size:24px}
@@ -769,7 +769,7 @@ body.driving{overflow:hidden}body.driving .mbox{position:fixed;inset:0;z-index:5
       <label class="tg">Warn me <select id="sDist"><option value=".25">¼ mi</option><option value=".5" selected>½ mi</option><option value="1">1 mi</option></select> before a camera</label>
       <label class="tg"><input type="checkbox" id="sVoice" checked> Voice</label>
       <label class="tg"><input type="checkbox" id="sBeep" checked> Beep</label>
-      <span class="sm" style="margin-left:auto">App version 5</span>
+      <span class="sm" style="margin-left:auto">App version 6</span>
     </div>
     <div class="gpsmsg" id="gpsmsg" hidden></div>
     <div class="pop" id="pop"></div>
