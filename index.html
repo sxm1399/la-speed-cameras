@@ -904,7 +904,7 @@ const calc=()=>{const Lm=+lim.value,sp=+spd.value,ov=sp-Lm;document.getElementBy
  res.innerHTML=`<div style="font-size:20px;font-weight:600">${sp} in a ${Lm} zone · ${ov>0?ov+' over':'under limit'}</div><div class="big" style="color:${col}">${F[i][1]}</div><div class="sm">${i===0?(ov>0?'Under the 11 mph threshold, but still speeding.':'Within the limit.'):'Mailed to the registered owner.'}</div>`;
  fines.innerHTML=F.map((f,k)=>`<tr class="${k===i&&i>0?'hit':''}"><td>${f[0]}</td><td>${f[1]}</td></tr>`).join('');};
 lim.addEventListener('change',calc);spd.addEventListener('input',calc);
-const SITE='https://la-speed-cameras.netlify.app';
+const SITE='https://sxm1399.github.io/la-speed-cameras/';
 const $=id=>document.getElementById(id);
 const hud=$('hud'),warn=$('warn'),dbtn=$('drive'),rc=$('recenter'),gmsg=$('gpsmsg'),sDist=$('sDist'),sVoice=$('sVoice'),sBeep=$('sBeep');
 try{const o=JSON.parse(localStorage.getItem('drv')||'{}');if(o.d)sDist.value=o.d;if(o.v===false)sVoice.checked=false;if(o.b===false)sBeep.checked=false;}catch(e){}
